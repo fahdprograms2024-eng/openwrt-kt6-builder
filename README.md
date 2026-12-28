@@ -39,17 +39,17 @@ GitHub Actions runs on pushes, pull requests, and manual dispatch. Open the
 **Actions** tab and inspect the **KT6 hardware audit** workflow. The decoded
 DTS and audit report are uploaded as workflow artifacts.
 
-The OpenWrt source baseline is pinned to tag `v24.10.0`. The device definition
+The OpenWrt source baseline for candidate DTS validation is pinned to tag `v24.10.8`. The device definition
 will be added only after the audit and boot/update format investigation are
 complete.
 
 
 ## Release lifecycle note
 
-The agreed initial source baseline remains pinned to OpenWrt `v24.10.0` for
-reproducible bring-up and comparison with the reviewed source. The 24.10
+The requested 24.10 baseline is now pinned to the latest published point release,
+OpenWrt `v24.10.8`, for reproducible bring-up and compatibility validation. The 24.10
 stable series reached end of security support in September 2026. Before any
 field-ready image is produced, the project must either rebase the candidate
 to a maintained stable series (currently 25.12) or explicitly document the
-risk of remaining on an unsupported branch. This does not change the current
-DTS validation task.
+risk of remaining on an unsupported branch. Version 24.10.8 is therefore a bring-up baseline only; it is not a
+security-maintained release. This does not authorize firmware installation.
