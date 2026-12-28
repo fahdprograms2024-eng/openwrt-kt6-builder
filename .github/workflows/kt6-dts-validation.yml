@@ -59,8 +59,8 @@ jobs:
               "MT7915 EEPROM size": (driver_header, r"#define\s+MT7915_EEPROM_SIZE\s+3584"),
               "pre-cal flag offset": (header, r"MT_EE_DO_PRE_CAL\s*=\s*0x062"),
               "pre-cal data offset": (header, r"MT_EE_PRECAL\s*=\s*0xe10"),
-              "group calibration size": (header, r"MT_EE_CAL_GROUP_SIZE_7915\s+\\(49\s*\\*\s*MT_EE_CAL_UNIT\s*\\+\s*16\\)"),
-              "DPD calibration size": (header, r"MT_EE_CAL_DPD_SIZE_V1\s+\\(54\s*\\*\s*MT_EE_CAL_UNIT\\)"),
+              "group calibration size": (header, r"MT_EE_CAL_GROUP_SIZE_7915\s+\(49\s*\*\s*MT_EE_CAL_UNIT\s*\+\s*16\)"),
+              "DPD calibration size": (header, r"MT_EE_CAL_DPD_SIZE_V1\s+\(54\s*\*\s*MT_EE_CAL_UNIT\)"),
           }
           for label, (source, pattern) in checks.items():
               if not re.search(pattern, source):
