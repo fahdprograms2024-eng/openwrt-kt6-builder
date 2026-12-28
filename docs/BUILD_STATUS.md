@@ -538,3 +538,45 @@ from extracted payload bytes. No device writes were performed.
   combo metadata, NAND remapping, and exact update container remain blocked.
   Do not try another board's `mtkupgrade`, `mtkboardboot`, NMBM, or
   sysupgrade recipe on KT6 without KT6-specific evidence.
+
+## MT7621 MediaTek SDK U-Boot source comparison (2026-12-29)
+
+- Located public MT7621-specific MediaTek SDK U-Boot source:
+  `DragonBluep/uboot-mt7621`, revision
+  `636b6e7c0db8a7bf0c5becfbc0e3660be6736ba3`.
+  This is a source-family reference, not evidence that KT6 contains this
+  exact U-Boot build.
+- Its NAND implementation of `mtkboardboot` is in
+  `board/ralink/mt7621_nand_rfb/cmd_mtkboardboot.c`. It optionally calls
+  `dual_image_check()` when `CONFIG_MTK_DUAL_IMAGE_SUPPORT` is enabled,
+  then invokes `nboot firmware` and a second `nboot` using
+  `CONFIG_DEFAULT_NAND_KERNEL_OFFSET`. When
+  `CONFIG_ENABLE_NAND_NMBM` is enabled, it uses the `nmbm` command path
+  instead. The separate NOR implementation has different logic and must not
+  be applied to this NAND device.
+- The reference NAND defconfigs set
+  `CONFIG_DEFAULT_NAND_KERNEL_OFFSET=0x180000`. The non-NMBM reference
+  defconfig describes 512 KiB U-Boot + 512 KiB environment + 512 KiB factory
+  + remaining firmware, with `bootcmd=mtkautoboot`. This offset and
+  partition arrangement align with KT6's observed firmware start and nested
+  kernel start at absolute NAND offset `0x180000`. This is a strong
+  compatibility clue, not proof of identical U-Boot configuration.
+- The same source tree also contains a separate NMBM defconfig, which
+  explicitly enables `CONFIG_ENABLE_NAND_NMBM` and changes the MTD device
+  namespace to `nmbm0`. The existence of this alternate build confirms
+  that NMBM use is a build-time choice in this reference tree; it does not
+  tell us which choice KT6 uses. The absence of NMBM properties in the Linux
+  live DTB does not settle bootloader-side remapping.
+- No dual-image behavior should be inferred from the command name. In this
+  source family, dual-image checking is conditional at compile time and
+  requires separately configured main and backup partition names. KT6's
+  captured MTD table has no `firmware2` partition, so a dual-image
+  configuration from another board must not be copied.
+- This comparison narrows the next evidence needed to a KT6-specific
+  read-only UART boot log (U-Boot banner/version and NAND/NMBM initialization
+  messages) or an identifiable bootloader build string. Until then, do not
+  add NMBM/BMT properties, a second firmware slot, or an image/upgrade recipe.
+- Source references:
+  `https://github.com/DragonBluep/uboot-mt7621/blob/636b6e7c0db8a7bf0c5becfbc0e3660be6736ba3/board/ralink/mt7621_nand_rfb/cmd_mtkboardboot.c`
+  `https://github.com/DragonBluep/uboot-mt7621/blob/636b6e7c0db8a7bf0c5becfbc0e3660be6736ba3/configs/mt7621_nand_ax_rfb_defconfig`
+  `https://github.com/DragonBluep/uboot-mt7621/blob/636b6e7c0db8a7bf0c5becfbc0e3660be6736ba3/configs/mt7621_nmbm_ax_rfb_defconfig`
