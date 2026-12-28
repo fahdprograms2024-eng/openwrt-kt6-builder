@@ -79,6 +79,12 @@ jobs:
           assert_eq "$(get_s / compatible)" \
             "vikoomlink,kt6 mediatek,mt7621-soc" "root compatible"
           assert_eq "$(get_s / model)" "Vikoomlink-Kt6" "board model"
+          assert_eq "$(get_s /chosen bootargs)" \
+            "console=ttyS0,115200" "chosen bootargs"
+          assert_eq "$(get_s /chosen bootargs-override)" \
+            "console=ttyS0,115200" "chosen bootargs override"
+          test -f target/linux/ramips/patches-6.6/314-MIPS-add-bootargs-override-property.patch
+          echo "PASS: pinned ramips kernel supports bootargs-override"
 
           assert_eq "$(get_x /nand@1e003000/partitions/partition@0 reg)" \
             "0 80000" "u-boot partition"
