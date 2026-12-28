@@ -150,3 +150,33 @@ bootloader, factory, or raw NAND partitions as a diagnostic shortcut.
       possible if both are active. Do not invent an increment or a second
       factory offset.
 
+
+
+## OpenWrt 24.10 NAND sysupgrade integration review
+
+- [x] Reviewed
+      `target/linux/ramips/mt7621/base-files/lib/upgrade/platform.sh`.
+- [x] Confirmed `REQUIRE_IMAGE_METADATA=1` is set globally. Its
+      `platform_check_image()` only has a special check for Buffalo devices
+      and otherwise returns success; a KT6 port should add an explicit
+      board-specific image check.
+- [x] Confirmed `platform_do_upgrade()` explicitly routes listed NAND boards
+      to `nand_do_upgrade`, while an unlisted board falls through to
+      `default_do_upgrade`. KT6 is not currently listed. A KT6 integration
+      must add an explicit `vikoomlink,kt6` case to the NAND path, but only
+      after image and boot-chain compatibility are established.
+- [x] Reviewed generic `nand.sh`: defaults are
+      `CI_KERNPART=kernel`, `CI_UBIPART=ubi`, and
+      `CI_ROOTPART=rootfs`. These names match the live KT6 child MTD
+      partition labels and current UBI rootfs volume.
+- [x] The common `Device/nand` macro uses 4 MiB kernel sizing, 128 KiB
+      erase blocks and 2 KiB pages; these values match the observed KT6
+      kernel partition and NAND geometry.
+- [ ] Do not create the KT6 image recipe yet: the MTD4 FDT magic is not
+      enough to classify the complete boot image as FIT/plain DTB or to
+      establish U-Boot acceptance. The precise UBI image size and any
+      vendor wrapper are also not yet established.
+- [ ] Add a KT6-specific `platform_check_image` and NAND upgrade case only
+      after static image-format validation. Do not rely on the generic
+      default upgrade path for an unlisted board.
+
