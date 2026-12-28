@@ -9,47 +9,48 @@
 - Wireless: dual-radio MT7915 family
 - Build host: GitHub Actions (no local build requirement)
 
-## Completed in bootstrap
+## Completed
 
-- [x] Create isolated working branch `work/kt6-openwrt-24.10-bootstrap`.
-- [x] Preserve the captured live DTB and record its SHA-256.
-- [x] Add hardware evidence and uncertainty manifest.
-- [x] Add a GitHub Actions job to validate/decompile the live DTB.
-- [x] Explicitly keep firmware build and flashing disabled.
+- [x] Isolated working branch `work/kt6-openwrt-24.10-bootstrap`.
+- [x] Preserved the live DTB and recorded its SHA-256.
+- [x] Captured MTD offsets/sizes and NAND page/erase/OOB geometry.
+- [x] Captured UBI volume sizes and current bad-block count.
+- [x] Added hardware evidence and an explicit uncertainty manifest.
+- [x] Added the first DTB audit workflow.
+- [ ] First CI run exposed a false-negative in the audit script's DTS text matching; the check is being corrected to read root properties directly with `fdtget`.
 
-## Engineering gates before a firmware build
+## Engineering gates before firmware image generation
 
 ### Gate A — Device tree and flash layout
 
-- [ ] Review the decoded live DTS from the workflow artifact.
-- [ ] Resolve all NAND partitions and nested firmware/kernel/UBI relationships.
-- [ ] Determine NAND page/OOB/erase geometry and bad-block management.
-- [ ] Confirm bootloader boot source, slot selection, kernel format, and load address.
+- [ ] Pass DTB audit and review the decoded live DTS.
+- [ ] Resolve NAND ECC and bad-block remapping (NMBM/BMT) behavior.
+- [ ] Confirm bootloader boot source, slot selection, kernel format, load/entry expectations.
 - [ ] Confirm Ethernet switch/PHY topology and GPIO/LED/key wiring.
 
 ### Gate B — Factory data and MT7915
 
-- [ ] Map the factory partition without publishing or committing raw calibration data.
+- [ ] Map factory partition structure without publishing raw calibration data.
 - [ ] Identify EEPROM and precalibration offsets for each MT7915 PCIe function.
-- [ ] Confirm whether the 3,584-byte EEPROM observation applies to both PHYs.
-- [ ] Implement NVMEM/caldata handling using the 24.10 kernel's supported path.
-- [ ] Verify MAC address derivation and ensure unique addresses are preserved.
+- [ ] Confirm whether 3,584-byte EEPROM observation applies to both PHYs and how each is obtained.
+- [ ] Implement and test the 24.10 NVMEM/caldata path.
+- [ ] Verify MAC address derivation and preserve unique addresses.
 
 ### Gate C — Image and upgrade path
 
-- [ ] Determine the exact vendor kernel wrapper and image acceptance rules.
-- [ ] Design the 24.10 device image recipe from verified geometry, not a similar board.
-- [ ] Review the sysupgrade platform handler and compatibility checks.
-- [ ] Ensure image size and UBI volume layout fit the actual device.
-- [ ] Define a recovery procedure before any device-side installation.
+- [ ] Determine vendor kernel wrapper and image acceptance rules.
+- [ ] Design image recipe from verified geometry, not a similar board.
+- [ ] Review sysupgrade platform handler and compatibility checks.
+- [ ] Ensure image size and UBI layout fit the actual device.
+- [ ] Define recovery procedure before any device-side installation.
 
 ### Gate D — Build and static validation
 
-- [ ] Add the KT6 DTS and `mt7621.mk` device definition to a pinned OpenWrt source tree.
-- [ ] Build the kernel and image on GitHub Actions.
+- [ ] Add KT6 DTS and `mt7621.mk` device definition to pinned OpenWrt source.
+- [ ] Build kernel and image on GitHub Actions.
 - [ ] Run image metadata, partition, size, and package checks.
-- [ ] Produce an initramfs/recovery test image if the boot chain supports it.
-- [ ] Review build logs and artifacts before considering field testing.
+- [ ] Produce an initramfs/recovery test image only if boot chain supports it.
+- [ ] Review logs and artifacts before field testing.
 
 ## Safety policy
 
