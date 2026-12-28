@@ -41,10 +41,12 @@
 - [ ] Resolve NAND ECC mode and bad-block remapping (NMBM/BMT) behavior;
       live DTB inspection did not expose NMBM/BMT properties, which is not
       sufficient to rule out bootloader/vendor remapping.
-- [ ] Confirm bootloader boot source, slot selection, kernel format,
-      load/entry expectations. Read-only evidence so far: `bootcmd=mtkautoboot`,
-      `bootdelay=0`, and FDT magic at offset zero of MTD4; image format
-      remains unclassified.
+- [x] Identify the current MTD4 container as FIT from its FDT header,
+      description string, and `images/kernel-1` node (Linux 5.15.137).
+- [ ] Resolve FIT default configuration, embedded FDT compatibility,
+      load/entry values, hash/signature policy, boot region/slot, and
+      vendor bootloader acceptance rules. `bootcmd=mtkautoboot` and
+      `bootdelay=0` remain the only boot-environment observations.
 - [ ] Confirm Ethernet switch/PHY topology and GPIO/LED/key wiring.
 
 ### Gate B — Factory data and MT7915
@@ -145,10 +147,11 @@ bootloader, factory, or raw NAND partitions as a diagnostic shortcut.
 - [x] Reviewed the Linux 6.6 MediaTek Ethernet driver path: each GMAC MAC
       child node is passed to `of_get_ethdev_address()`; this path does not
       automatically increment the NVMEM cell value.
-- [ ] Confirm whether both KT6 GMAC child nodes are enabled and used. Both
-      currently reference the same NVMEM cell, so duplicate addresses are
-      possible if both are active. Do not invent an increment or a second
-      factory offset.
+- [x] Confirm both KT6 GMAC child nodes are enabled by DT semantics:
+      `mac@0` has no status property (default `okay`), and `mac@1` is
+      explicitly `okay`. Both reference the same NVMEM cell.
+- [ ] Resolve the correct unique per-port MAC mapping. Do not duplicate the
+      shared NVMEM reference or invent an increment/second factory offset.
 
 
 
@@ -180,3 +183,17 @@ bootloader, factory, or raw NAND partitions as a diagnostic shortcut.
       after static image-format validation. Do not rely on the generic
       default upgrade path for an unlisted board.
 
+
+
+## Follow-up read-only evidence: FIT and GMAC status
+
+- `/dev/mtd4` begins with a valid FDT/FIT header. The 256-byte hexdump
+  contains the description `MIPS OpenWrt FIT (Flattened Image Tree)`, an
+  `images` node, a `kernel-1` image node, and the description
+  `MIPS OpenWrt Linux-5.15.137`. Header `totalsize` is `0x002bb7b0`.
+- `mac@0` has no `status` property (Device Tree default is `okay`);
+  `mac@1` explicitly reports `okay`. Both are enabled and reference the
+  same `factory/macaddr@8004` NVMEM cell. Treat duplicate MAC assignment as
+  unresolved and do not copy the same cell mapping to both ports.
+- FIT identification does not prove that the vendor bootloader accepts a
+  newly built FIT. No device-side writes were performed.
