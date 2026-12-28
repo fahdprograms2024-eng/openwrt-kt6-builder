@@ -3,14 +3,12 @@
 Experimental OpenWrt 24.10 bring-up for the **Vikoomlink KT6 / AP114**
 (MT7621 + MT7915), using GitHub Actions so no local build machine is required.
 
-## Current phase: hardware audit only
+## Current phase: hardware audit complete; DTS candidate validation in progress
 
 The repository currently contains the live device tree blob captured from the
 running vendor/OpenWrt installation at `hardware/kt6-live.dtb`.
 
-The first workflow validates that captured DTB and publishes a decoded DTS and
-audit report. **It does not build firmware and does not flash or upgrade any
-device.**
+The hardware-audit workflow validates the captured DTB and publishes a decoded DTS and audit report. An initial KT6 DTS candidate is now stored under `openwrt-overlay/`; a separate workflow compiles it against the pinned OpenWrt source. **No firmware image is built and no device is flashed or upgraded.**
 
 A KT6 firmware image must not be produced until all of the following are
 verified against the live device and vendor image/update path:
@@ -30,7 +28,9 @@ raw flash partitions as a workaround.
 - `hardware/kt6-hardware.json` — currently confirmed hardware facts and
   explicit unknowns.
 - `scripts/audit_dtb.py` — deterministic DTB integrity and compatibility audit.
-- `.github/workflows/hardware-audit.yml` — GitHub Actions validation workflow.
+- `openwrt-overlay/target/linux/ramips/dts/mt7621_vikoomlink_kt6.dts` — initial candidate board DTS.
+- `.github/workflows/hardware-audit.yml` — captured live-DTB validation.
+- `.github/workflows/kt6-dts-validation.yml` — candidate DTS compile validation.
 - `docs/BUILD_STATUS.md` — bring-up gates and next engineering tasks.
 
 ## Run
@@ -42,3 +42,14 @@ DTS and audit report are uploaded as workflow artifacts.
 The OpenWrt source baseline is pinned to tag `v24.10.0`. The device definition
 will be added only after the audit and boot/update format investigation are
 complete.
+
+
+## Release lifecycle note
+
+The agreed initial source baseline remains pinned to OpenWrt `v24.10.0` for
+reproducible bring-up and comparison with the reviewed source. The 24.10
+stable series reached end of security support in September 2026. Before any
+field-ready image is produced, the project must either rebase the candidate
+to a maintained stable series (currently 25.12) or explicitly document the
+risk of remaining on an unsupported branch. This does not change the current
+DTS validation task.
