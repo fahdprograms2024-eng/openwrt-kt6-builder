@@ -104,7 +104,7 @@ bootloader, factory, or raw NAND partitions as a diagnostic shortcut.
 ### MT7915 EEPROM and DBDC
 
 - [x] Reviewed OpenWrt's pinned mt76 source
-      `8e4f72b682e9070108536507c5e2720b18c3816d`.
+      `eb567bc7f9b692bbf1ddfe31dd740861c58ec85b` (the exact `PKG_SOURCE_VERSION` in OpenWrt v24.10.8).
 - [x] Confirmed `MT7915_EEPROM_SIZE = 3584`, matching the observed
       debugfs file size.
 - [x] Confirmed `mt76_eeprom_init()` reads the device node's
@@ -371,9 +371,10 @@ from extracted payload bytes. No device writes were performed.
   `mac-base` fixed-layout NVMEM patch is present. Its post-processing uses
   `eth_addr_add()` with a signed index, matching the candidate's -3
   GMAC1 offset representation.
-- A second workflow pass (`52220325329`) now adds explicit automated
-  assertions for these hardware mappings. Its result must be reviewed
-  before treating the expanded validation as complete.
+- The expanded workflow pass (`52220325329`) completed successfully with
+  explicit `fdtget` assertions for the hardware mappings. A follow-up run
+  (`52223719956`) also passed the `bootargs` and
+  `bootargs-override` assertions.
 - Boot-argument follow-up: OpenWrt v24.10.8 contains
   `target/linux/ramips/patches-6.6/314-MIPS-add-bootargs-override-property.patch`.
   On MIPS this makes `chosen.bootargs-override` replace the bootloader or
@@ -417,3 +418,46 @@ from extracted payload bytes. No device writes were performed.
   `53cdafd1a05ff554441157d26de37a3385dfc0da53a6e42ee832b0801c3f30eb`.
   The workflow's DTC and fdtget assertions passed. This remains DTS-only
   validation, not a kernel or firmware image build.
+
+
+## Exact OpenWrt 24.10.8 MT7915 source and calibration path (2026-12-28)
+
+- Corrected the source pin used for driver review: the actual
+  `package/kernel/mt76/Makefile` in OpenWrt `v24.10.8` pins mt76 to
+  `eb567bc7f9b692bbf1ddfe31dd740861c58ec85b`. An earlier reviewed mt76
+  revision (`8e4f72b682e9070108536507c5e2720b18c3816d`) is not the exact
+  package revision shipped by this OpenWrt tag.
+- In that exact mt76 revision, MT7915 EEPROM loading resolves the
+  `mediatek,mtd-eeprom` phandle to an MTD partition and adds the supplied
+  offset before calling `mtd_read()`. With the candidate's
+  `<&factory 0>`, EEPROM offset zero and subsequent pre-cal offsets are
+  relative to the start of the `factory` partition.
+- The driver attempts flash pre-cal only when it loaded EEPROM in flash mode
+  and the EEPROM pre-cal flag at `0x62` is nonzero. For MT7915, the
+  pre-cal data starts at relative offset `0xe10`. The source-defined
+  group-calibration plus DPD length is 105,488 bytes (`0x19c10`), ending
+  at `0x1aa20`; this range fits inside the observed `0x80000` factory
+  partition.
+- The driver reads that pre-cal range from the referenced MTD partition
+  first, then falls back to an NVMEM cell named `precal`. If both reads
+  fail, it logs a warning; the current init path does not treat the
+  pre-cal helper's return value as a fatal EEPROM initialization error.
+- This proves the candidate's factory-partition reference can address the
+  driver's expected pre-cal region without adding a second Wi-Fi node or
+  exposing raw calibration data. It does NOT prove that this particular
+  unit's flag is set or that its calibration bytes are present and valid.
+  Those two facts remain a runtime/metadata check; do not export or dump
+  EEPROM/factory contents.
+- Added a CI source-audit step that derives the mt76 commit from the pinned
+  OpenWrt package Makefile, checks out that exact revision, and verifies the
+  EEPROM/pre-cal offsets, conditional logic, MTD-relative addressing, and
+  that the calculated pre-cal window fits the known factory partition.
+- Run `52223719956` passed the DTS and bootargs checks before this additional
+  MT7915 source-audit step was added. The new step is pending its own CI
+  result; do not claim it has passed until the next workflow run completes.
+- Latest downloaded artifact from run `52223719956`:
+  `kt6-dts-candidate`, 12,402-byte DTB. ZIP SHA-256
+  `fd67a42c9278527063e801c3582532ae9bcb2f9502f07401c1d2a950a22864d3`;
+  DTB SHA-256
+  `baac5d9ca523484fc20609fcfb9073f3e086e2a8e14018ada64e890c51650ff3`.
+  GitHub's artifact digest matched the downloaded ZIP hash.
