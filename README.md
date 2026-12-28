@@ -3,12 +3,12 @@
 Experimental OpenWrt 24.10 bring-up for the **Vikoomlink KT6 / AP114**
 (MT7621 + MT7915), using GitHub Actions so no local build machine is required.
 
-## Current phase: hardware audit complete; DTS candidate validation in progress
+## Current phase: hardware audit complete; candidate DTS compiles on OpenWrt 24.10.8
 
 The repository currently contains the live device tree blob captured from the
 running vendor/OpenWrt installation at `hardware/kt6-live.dtb`.
 
-The hardware-audit workflow validates the captured DTB and publishes a decoded DTS and audit report. An initial KT6 DTS candidate is now stored under `openwrt-overlay/`; a separate workflow compiles it against the pinned OpenWrt source. **No firmware image is built and no device is flashed or upgraded.**
+The hardware-audit workflow validates the captured DTB and publishes a decoded DTS and audit report. The KT6 DTS candidate under `openwrt-overlay/` successfully preprocesses and compiles against OpenWrt `v24.10.8` in GitHub Actions; its generated DTB has been downloaded and structurally reviewed. Expanded automated hardware-property assertions are running separately. **No kernel image, firmware image, sysupgrade package is built, and no device is flashed or upgraded.**
 
 A KT6 firmware image must not be produced until all of the following are
 verified against the live device and vendor image/update path:
