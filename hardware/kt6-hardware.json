@@ -242,13 +242,10 @@
       },
       "evidence": "Read-only hexdumps of /dev/mtd4 FIT header, kernel metadata, FDT payload header, FDT metadata, and configuration tail.",
       "remaining_unknowns": [
-        "default configuration value",
-        "kernel and FDT image data offsets/sizes",
-        "embedded FDT board compatibility",
-        "kernel load and entry values",
-        "hash algorithms and digest verification",
-        "whether any signature node or required signature policy exists",
-        "vendor bootloader FIT acceptance and boot command behavior"
+        "whether the vendor bootloader enforces a signature or other FIT policy",
+        "whether the vendor bootloader accepts a newly generated OpenWrt 24.10 FIT",
+        "boot source, slot selection, and exact boot-region behavior",
+        "whether FIT hash digests are accepted/recomputed by the vendor bootloader"
       ],
       "default_configuration": "config-1",
       "configuration_images": {
@@ -310,7 +307,7 @@
         "nvmem_cell_names": [
           "mac-address"
         ],
-        "driver_note": "Linux 6.6 MediaTek Ethernet driver obtains each MAC from its own MAC child node using of_get_ethdev_address; no automatic increment was found in this path.",
+        "driver_note": "Live DTB routes this GMAC to switch CPU port 6 at a 1 Gbit/s fixed link. It uses the factory MAC base cell with no increment property.",
         "status": "absent (Device Tree default is okay)"
       },
       "mac@1": {
@@ -318,12 +315,23 @@
         "nvmem_cell_names": [
           "mac-address"
         ],
-        "driver_note": "Same NVMEM cell as mac@0. If both GMAC nodes are enabled, the standard driver path can assign the same address to both; do not assume automatic increment. Confirm node status/runtime mapping before defining separate cells.",
+        "driver_note": "Live DTB marks this GMAC as WAN on PHY address 4 and sets mac-address-increment = <0xfffffffd> (-3) while referencing the same factory base cell as mac@0. Preserve the observed -3 derivation using the OpenWrt 24.10 mac-base fixed-layout NVMEM mechanism; do not copy the legacy increment property without driver support.",
         "status": "okay"
       }
     },
     "shared_cell_phandle_resolution": "CONFIRMED: phandle 0x12 resolves to /nand@1e003000/partitions/partition@100000/macaddr@8004",
-    "interpretation": "Both mac@0 and mac@1 are enabled by Device Tree semantics: mac@0 has no status property (default okay), and mac@1 explicitly has status=okay. Both reference the same factory/macaddr@8004 NVMEM cell. Duplicate MAC assignment is a confirmed risk if both GMAC nodes are instantiated. The new DTS must not blindly copy the shared nvmem-cells mapping to both; correct per-port mapping remains unresolved."
+    "interpretation": "The live DTB confirms a shared factory MAC base cell and an explicit -3 increment on WAN mac@1. This is not a duplicate-MAC design: the vendor DTB encodes a distinct WAN address derivation. For OpenWrt 24.10, use the supported fixed-layout mac-base NVMEM cell with index 0 for mac@0 and -3 for mac@1, then validate the built kernel's actual resulting addresses. Do not use the legacy mac-address-increment property unless support is separately added.",
+    "ethernet_mac_derivation": {
+      "status": "DERIVATION_OBSERVED; NEW_DTS_IMPLEMENTATION_REQUIRES_BUILD_VALIDATION",
+      "base_cell": "factory/macaddr@8004",
+      "base_offset": "0x8004",
+      "mac0_index": 0,
+      "mac1_index": -3,
+      "live_vendor_property": "mac@1: mac-address-increment = <0xfffffffd>",
+      "openwrt_24_10_support": "target/linux/generic/pending-6.6/804-nvmem-core-support-mac-base-fixed-layout-cells.patch implements mac-base cells in fixed-layout NVMEM and uses eth_addr_add() with a signed index. The legacy generic mac-address-increment patch is not present in the v24.10.0 tree.",
+      "proposed_dts_pattern": "Add nvmem-layout { compatible = \"fixed-layout\"; ... mac-base cell at 0x8004; }; bind mac@0 to cell index 0 and mac@1 to index -3.",
+      "caveat": "The actual MAC octets were not read or recorded. The resulting addresses and driver registration must be validated in a non-flashing build/test environment."
+    }
   },
   "wifi": {
     "observed_nodes": [
