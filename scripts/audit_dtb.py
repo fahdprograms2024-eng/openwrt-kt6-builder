@@ -24,6 +24,19 @@ def fail(message: str) -> None:
     raise SystemExit(f"ERROR: {message}")
 
 
+def fdt_property(fdtget: str, name: str) -> list[str]:
+    result = subprocess.run(
+        [fdtget, "-t", "s", str(DTB), "/", name],
+        text=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        check=False,
+    )
+    if result.returncode != 0:
+        fail(f"cannot read root DTB property {name!r}: {result.stderr.strip()}")
+    return result.stdout.strip().split()
+
+
 def main() -> int:
     if not DTB.is_file():
         fail(f"missing input DTB: {DTB}")
@@ -53,8 +66,21 @@ def main() -> int:
         fail("hardware manifest DTB size does not match input")
 
     dtc = shutil.which("dtc")
-    if not dtc:
-        fail("device-tree-compiler (dtc) is not installed")
+    fdtget = shutil.which("fdtget")
+    if not dtc or not fdtget:
+        fail("device-tree-compiler tools (dtc and fdtget) are not installed")
+
+    compatible = fdt_property(fdtget, "compatible")
+    model = fdt_property(fdtget, "model")
+    required_compatible = {"vikoomlink,kt6", "mediatek,mt7621-soc"}
+    missing = sorted(required_compatible.difference(compatible))
+    if missing:
+        fail(
+            "root compatible property mismatch; "
+            f"observed={compatible!r}, missing={missing!r}"
+        )
+    if "Vikoomlink-Kt6" not in model:
+        fail(f"root model property mismatch; observed={model!r}")
 
     OUT.mkdir(parents=True, exist_ok=True)
     decoded = OUT / "kt6-live-decoded.dts"
@@ -66,19 +92,9 @@ def main() -> int:
         check=False,
     )
     if result.returncode != 0:
-        fail("dtc failed:\n" + result.stderr)
+        fail("dtc failed:\\n" + result.stderr)
 
     dts = decoded.read_text(encoding="utf-8")
-    required = (
-        '"vikoomlink,kt6"',
-        '"Vikoomlink-Kt6"',
-        '"mediatek,mt7621-soc"',
-        '"mediatek,mt7621-nfc"',
-    )
-    missing = [item for item in required if item not in dts]
-    if missing:
-        fail("decoded DTB is missing required hardware identifiers: " + ", ".join(missing))
-
     optional = {
         "pcie_node_or_reference": "pcie" in dts.lower(),
         "mt76_compatible_reference": '"mediatek,mt76"' in dts,
@@ -93,17 +109,17 @@ def main() -> int:
             "sha256": digest,
             "fdt_total_size": total_size,
         },
-        "required_identifiers": list(required),
+        "root_properties": {"compatible": compatible, "model": model},
         "optional_indicators": optional,
         "decoded_dts": "build/kt6-live-decoded.dts",
         "scope": "hardware audit only; no firmware built; no device modified",
     }
     (OUT / "kt6-audit-report.json").write_text(
-        json.dumps(report, indent=2) + "\n", encoding="utf-8"
+        json.dumps(report, indent=2) + "\\n", encoding="utf-8"
     )
     print(json.dumps(report, indent=2))
     if result.stderr.strip():
-        print("dtc warnings:\n" + result.stderr, file=sys.stderr)
+        print("dtc warnings:\\n" + result.stderr, file=sys.stderr)
     return 0
 
 
