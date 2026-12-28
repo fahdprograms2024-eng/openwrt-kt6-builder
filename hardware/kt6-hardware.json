@@ -343,5 +343,25 @@
       }
     ],
     "second_radio_reference": "No independent PHY1 EEPROM reference is present in live DTB; OpenWrt 24.10 MT7915 DBDC implementation uses the shared device EEPROM buffer."
+  },
+  "candidate_dts": {
+    "path": "openwrt-overlay/target/linux/ramips/dts/mt7621_vikoomlink_kt6.dts",
+    "status": "ADDED; COMPILATION_PENDING",
+    "based_on": "Decoded live KT6 DTB plus OpenWrt v24.10.0 target/linux/ramips/dts/mt7621.dtsi",
+    "includes": {
+      "nand_partition_tree": "Preserves u-boot, u-boot-env, factory, firmware with nested kernel and ubi partitions",
+      "ethernet": "GMAC0 fixed-link to switch CPU port 6; GMAC1 WAN to external MDIO PHY address 4",
+      "mac": "factory mac-base NVMEM cell at 0x8004; GMAC0 index 0; GMAC1 index 0xfffffffd (-3)",
+      "wireless": "PCIe1 MT7915 compatible mediatek,mt76; EEPROM phandle to factory offset 0",
+      "controls": "Reset GPIO18, WPS GPIO4, active-low blue/green/red status LEDs GPIO6/8/7"
+    },
+    "explicit_omissions": [
+      "No NMBM/BMT configuration",
+      "No firmware image recipe",
+      "No sysupgrade handler",
+      "No raw factory/calibration data"
+    ],
+    "validation_workflow": ".github/workflows/kt6-dts-validation.yml",
+    "validation_run": "https://github.com/fahdprograms2024-eng/openwrt-kt6-builder/actions/runs/52219134524"
   }
 }
