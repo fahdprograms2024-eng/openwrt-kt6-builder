@@ -20,8 +20,9 @@ must not be treated as a ready-to-ship upstream DTS without review.
 - Wi-Fi: two MT7915-family PHYs, one 2.4 GHz and one 5 GHz.
 - Firmware files present: `mt7915_rom_patch.bin`, `mt7915_wa.bin`,
   `mt7915_wm.bin`.
-- Reported EEPROM size: 3,584 bytes per PHY; exact interpretation remains
-  subject to driver-level verification.
+- MT7915 EEPROM: 3,584-byte shared device EEPROM buffer; OpenWrt 24.10
+  DBDC source review confirms PHY1 shares the same buffer (not an independent
+  EEPROM source).
 
 ### NAND MTD map
 
@@ -78,10 +79,13 @@ read-only property. Its `macaddr@8004` cell has offset `0x8004` and
 length 6 bytes. No raw factory or calibration bytes were read or committed.
 
 The live DTB's Ethernet nodes `mac@0` and `mac@1` both reference NVMEM
-phandle `0x12`. Read-only phandle resolution confirms that it points to the
-same `macaddr@8004` cell under `factory` (offset `0x8004`, length 6). This
-establishes a shared NVMEM source, not the final MAC value assigned to each
-interface; per-interface derivation or transformation remains unverified.
+phandle `0x12`, which resolves to the same `factory/macaddr@8004` cell
+(offset `0x8004`, length 6). A subsequent read-only status check showed
+`mac@0` has no `status` property (therefore defaults to `okay`) and `mac@1`
+explicitly has `status = "okay"`. Both nodes are enabled and share one MAC
+cell, so duplicate MAC assignment is a concrete risk. Do not copy this shared
+NVMEM mapping blindly into the new DTS; the correct per-port address mapping
+must be resolved first.
 
 ## Important unresolved items
 
@@ -89,8 +93,9 @@ interface; per-interface derivation or transformation remains unverified.
    bad-block scheme.
 2. Bootloader and kernel NAND initialization details, including any vendor
    remapping layer.
-3. Whether the bootloader expects a raw kernel, FIT, uImage, or proprietary
-   wrapper; which region/slot it boots; and its load/entry expectations.
+3. FIT is now identified as the current MTD4 container. Still unresolved:
+   default configuration, embedded FDT, load/entry values, hash/signature
+   policy, boot region/slot, and vendor bootloader acceptance rules.
 4. Whether the live DTB is passed unchanged by the bootloader or modified at
    runtime by vendor code.
 5. MT7915 EEPROM and precalibration handling for both PHYs in OpenWrt 24.10;
@@ -109,10 +114,14 @@ Read-only observations from the running device:
 
 - `/etc/fw_env.config`: `/dev/mtd1 0x0 0x20000 0x20000`.
 - `fw_printenv` reported `bootcmd=mtkautoboot` and `bootdelay=0`.
-- The first four bytes of `/dev/mtd4` are `d0 0d fe ed` (FDT magic).
-  Only the first 64 bytes were inspected. This alone does not establish
-  whether the vendor kernel payload is FIT, a plain FDT-wrapped image, or
-  another container, and does not establish bootloader acceptance rules.
+- A read-only 256-byte header inspection plus strings output identifies
+  `/dev/mtd4` as an FIT (Flattened Image Tree) container. The FDT header
+  `totalsize` is `0x002bb7b0`; the visible description is
+  `MIPS OpenWrt FIT (Flattened Image Tree)`, with an `images/kernel-1` node
+  describing `MIPS OpenWrt Linux-5.15.137`.
+- FIT container identification does not yet reveal the default configuration,
+  embedded FDT compatibility, load/entry values, hash/signature policy, or
+  whether the vendor bootloader accepts a newly built OpenWrt FIT.
 - The live NAND controller node did not expose `mediatek,nmbm` or
   `mediatek,bmt` properties in the inspected properties. This is not proof
   that no bootloader/vendor bad-block remapping is active; remapping remains
