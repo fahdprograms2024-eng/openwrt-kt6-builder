@@ -18,6 +18,9 @@
 - [x] Resolved live DTB MT7915 `mediatek,mtd-eeprom` phandle to the
       `factory` partition at offset zero for the observed `wifi@0,0` node.
 - [x] Resolved factory `macaddr` NVMEM cell at offset `0x8004`, length 6.
+- [x] Resolved Ethernet `mac@0` and `mac@1` NVMEM phandle `0x12` to
+      that same `factory/macaddr@8004` cell; final per-interface MAC derivation
+      remains unverified.
 - [x] Captured runtime ECC strength (4 bits), step size (512 bytes), and
       bitflip threshold (3) from MTD sysfs.
 - [x] Confirmed `kernel` and `ubi` are nested fixed partitions under
@@ -52,7 +55,7 @@
       and implement/test the OpenWrt 24.10 calibration path.
 - [ ] Confirm whether the 3,584-byte EEPROM observation applies to both PHYs
       and how each is obtained.
-- [ ] Verify MAC address derivation and preserve unique addresses.
+- [ ] Verify per-interface MAC address derivation and preserve unique addresses.
 
 ### Gate C — Image and upgrade path
 
