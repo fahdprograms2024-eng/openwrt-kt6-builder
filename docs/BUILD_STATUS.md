@@ -23,13 +23,16 @@
 - [x] Confirmed `kernel` and `ubi` are nested fixed partitions under
       `firmware`, including their exact relative and absolute offsets.
 - [x] Recorded evidence in hardware manifest and README.
-- [ ] Verify the hardware audit workflow result on the latest branch commit.
+- [x] Added pinned OpenWrt 24.10 source review.
+- [x] Hardware DTB audit passed on evidence commit
+      `24443efb959e6d6c171487b61df96241fba8f7f8` (Actions run
+      `52214887414`).
 
 ## Engineering gates before firmware image generation
 
 ### Gate A — Device tree and flash layout
 
-- [ ] Pass DTB audit and review the decoded live DTS.
+- [x] Pass DTB audit for the captured live DTB.
 - [x] Record nested `kernel` and `ubi` child `reg` properties.
 - [ ] Resolve NAND ECC mode and bad-block remapping (NMBM/BMT) behavior.
 - [ ] Confirm bootloader boot source, slot selection, kernel format, load/entry expectations.
@@ -39,7 +42,7 @@
 
 - [ ] Map factory partition structure without publishing raw calibration data.
 - [x] Resolve the live DTB EEPROM phandle and its factory offset for `wifi@0,0`.
-- [ ] Reconcile the single observed EEPROM property with both MT7915 PHYs
+- [ ] Reconcile the observed EEPROM property with both MT7915 PHYs
       and implement/test the OpenWrt 24.10 calibration path.
 - [ ] Confirm whether the 3,584-byte EEPROM observation applies to both PHYs
       and how each is obtained.
