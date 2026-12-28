@@ -20,23 +20,30 @@ must not be treated as a ready-to-ship upstream DTS without review.
 - Wi-Fi: two MT7915-family PHYs, one 2.4 GHz and one 5 GHz.
 - Firmware files present: `mt7915_rom_patch.bin`, `mt7915_wa.bin`,
   `mt7915_wm.bin`.
-- Reported EEPROM size: 3,584 bytes per PHY; the exact interpretation of
-  this observation is still to be checked against the MT7915 driver.
+- Reported EEPROM size: 3,584 bytes per PHY; exact interpretation remains
+  subject to driver-level verification.
 
-### MTD map
+### NAND MTD map
 
-| MTD | Offset | Size |
+| MTD | Absolute offset | Size |
 |---|---:|---:|
 | u-boot | 0x00000000 | 0x00080000 |
 | u-boot-env | 0x00080000 | 0x00080000 |
 | factory | 0x00100000 | 0x00080000 |
 | firmware | 0x00180000 | 0x07a80000 |
-| kernel (nested) | 0x00180000 | 0x00400000 |
-| ubi (nested) | 0x00580000 | 0x07680000 |
+| kernel (nested under firmware) | 0x00180000 | 0x00400000 |
+| ubi (nested under firmware) | 0x00580000 | 0x07680000 |
 
-The live DTB describes `kernel` and `ubi` as nested partitions under
-`firmware`. The running system exposes them as MTD4 and MTD5. The nested
-partition offsets are respectively 0 and 0x00400000 relative to firmware.
+The live DTB explicitly describes `kernel` and `ubi` as child fixed
+partitions of `firmware`:
+
+- `firmware`: offset 0x00180000, size 0x07a80000.
+- `kernel`: offset 0 within firmware, size 0x00400000.
+- `ubi`: offset 0x00400000 within firmware, size 0x07680000.
+
+The absolute child offsets are therefore 0x00180000 and 0x00580000.
+The child sizes sum exactly to the firmware partition size. The running
+system exposes the nested children as MTD4 and MTD5.
 
 ### NAND geometry and ECC observations
 
@@ -62,8 +69,9 @@ The live DTB maps `mediatek,mtd-eeprom = <0x18 0>` on
 `/pcie@1e140000/pcie@1,0/wifi@0,0`. Phandle 0x18 resolves to
 `/nand@1e003000/partitions/partition@100000`, whose label is
 `factory`, offset is `0x00100000`, and size is `0x00080000`.
-Therefore the DTB-referenced MT7915 EEPROM source is the start of the
-factory partition (offset zero within that partition).
+Therefore the DTB-referenced EEPROM source for this Wi-Fi node is the start
+of the factory partition (offset zero within that partition). The equivalent
+mapping for the second PHY has not yet been established.
 
 The factory partition is marked compatible with `nvmem-cells` and has a
 read-only property. Its `macaddr@8004` cell has offset `0x8004` and
@@ -73,8 +81,8 @@ length 6 bytes. No raw factory or calibration bytes were read or committed.
 
 1. NAND ECC mode and whether the bootloader/kernel use NMBM, BMT, or another
    bad-block scheme.
-2. Exact nested partition child `reg` properties and their complete binding
-   semantics in the vendor DTB.
+2. Bootloader and kernel NAND initialization details, including any vendor
+   remapping layer.
 3. Whether the bootloader expects a raw kernel, FIT, uImage, or proprietary
    wrapper; which region/slot it boots; and its load/entry expectations.
 4. Whether the live DTB is passed unchanged by the bootloader or modified at
@@ -85,6 +93,5 @@ length 6 bytes. No raw factory or calibration bytes were read or committed.
 6. Whether the old `nand_do_upgrade` path is compatible with a 24.10 image.
 7. Exact Ethernet switch/PHY topology and GPIO/LED/key wiring.
 
-The captured boot-log grep sections in the diagnostic bundle did not return
-NAND/UBI or MT7915 initialization lines, so those log details remain
-unverified. No firmware installation is authorized by the initial workflow.
+No raw factory or calibration bytes are part of this repository. No firmware
+installation is authorized by the initial workflow.
