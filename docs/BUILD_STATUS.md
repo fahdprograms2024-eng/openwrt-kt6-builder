@@ -43,10 +43,10 @@
       sufficient to rule out bootloader/vendor remapping.
 - [x] Identify the current MTD4 container as FIT from its FDT header,
       description string, and `images/kernel-1` node (Linux 5.15.137).
-- [ ] Resolve FIT default configuration, embedded FDT compatibility,
-      load/entry values, hash/signature policy, boot region/slot, and
-      vendor bootloader acceptance rules. `bootcmd=mtkautoboot` and
-      `bootdelay=0` remain the only boot-environment observations.
+- [x] Decode the current FIT default configuration, kernel/FDT metadata,
+      load/entry values, and per-image hash algorithms from read-only MTD
+      hexdumps. Vendor bootloader acceptance, signature enforcement, and
+      boot region/slot behavior remain unresolved.
 - [ ] Confirm Ethernet switch/PHY topology and GPIO/LED/key wiring.
 
 ### Gate B — Factory data and MT7915
@@ -91,8 +91,8 @@ bootloader, factory, or raw NAND partitions as a diagnostic shortcut.
 
 - `/etc/fw_env.config`: `/dev/mtd1 0x0 0x20000 0x20000`.
 - `fw_printenv`: `bootcmd=mtkautoboot`, `bootdelay=0`.
-- MTD4 begins with FDT magic (`d0 0d fe ed`); only the first 64 bytes
-  were inspected. This is not enough to identify the complete image format.
+- MTD4 begins with FIT/FDT magic (`d0 0d fe ed`); subsequent structural
+  inspection confirmed a FIT container. See the decoded metadata below.
 - No `mediatek,nmbm` or `mediatek,bmt` property was found in the inspected
   live NAND node. Bad-block remapping remains unresolved.
 - OpenWrt 24.10 I-O DATA WN-DEAX1800GR source uses NMBM and BMT ranges, but
@@ -178,10 +178,10 @@ bootloader, factory, or raw NAND partitions as a diagnostic shortcut.
 - [x] The common `Device/nand` macro uses 4 MiB kernel sizing, 128 KiB
       erase blocks and 2 KiB pages; these values match the observed KT6
       kernel partition and NAND geometry.
-- [ ] Do not create the KT6 image recipe yet: the MTD4 FDT magic is not
-      enough to classify the complete boot image as FIT/plain DTB or to
-      establish U-Boot acceptance. The precise UBI image size and any
-      vendor wrapper are also not yet established.
+- [ ] Do not create the KT6 image recipe yet: current MTD4 is confirmed FIT,
+      but acceptance of a newly generated FIT by the vendor bootloader,
+      exact upgrade container behavior, and bad-block handling remain
+      unverified.
 - [ ] Add a KT6-specific `platform_check_image` and NAND upgrade case only
       after static image-format validation. Do not rely on the generic
       default upgrade path for an unlisted board.
@@ -208,7 +208,39 @@ bootloader, factory, or raw NAND partitions as a diagnostic shortcut.
       `hash-2`, and `configurations` names through read-only inspection.
 - [x] Confirmed property names `type`, `arch`, `compression`, `load`,
       `entry`, and `default` are present.
-- [ ] Decode actual property values and FIT node contents. The remote router
-      does not have `dumpimage`, `fdtget`, `mkimage`, or `fit_check_sign`.
-- [ ] Verify hashes/signatures and the bootloader's FIT acceptance rules;
-      strings alone cannot establish either.
+- [x] Decode actual property values and image data boundaries from
+      read-only hexdumps; no additional tools were installed on the router.
+- [x] Identify per-image `crc32` and `sha1` hash nodes. The digest values
+      were observed but not independently recomputed against extracted data.
+- [ ] Verify vendor bootloader FIT acceptance and whether signature
+      enforcement is configured; hash nodes do not establish signature policy.
+
+
+## Decoded current FIT metadata (read-only MTD4 inspection)
+
+The following values were decoded from the FIT structure and payload boundaries
+using read-only hexdumps of `/dev/mtd4`:
+
+- FIT total size: `0x002bb7b0` (2,865,072 bytes).
+- Default configuration: `config-1`.
+- Configuration references: `kernel-1` and `fdt-1`.
+- Kernel image:
+  - FIT payload offset: `0x000000e4`.
+  - Payload size: `0x002b8435`.
+  - Type/architecture/OS: `kernel` / `mips` / `linux`.
+  - Compression: `lzma`.
+  - Load and entry: `0x82000000`.
+  - Hash nodes: `crc32` and `sha1`.
+- FDT image:
+  - FIT payload offset: `0x002b865c`.
+  - FDT totalsize: `0x00002c0d` (11,277 bytes).
+  - Type/architecture/compression: `flat_dt` / `mips` / `none`.
+  - Embedded FDT compatible includes `vikoomlink,kt6` and `mediatek,mt7621-soc`.
+  - Hash nodes: `crc32` and `sha1`.
+
+The FIT metadata inspected contains no identified signature node. This is not
+proof that the bootloader does not enforce a signature or other vendor policy.
+The existing image establishes the format currently stored in MTD4, but does
+not prove that the bootloader accepts a newly generated FIT or that the legacy
+upgrade path is safe across versions. No hash was independently recomputed
+from extracted payload bytes. No device writes were performed.
