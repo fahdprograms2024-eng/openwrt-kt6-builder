@@ -24,9 +24,9 @@
       `firmware`, including their exact relative and absolute offsets.
 - [x] Recorded evidence in hardware manifest and README.
 - [x] Added pinned OpenWrt 24.10 source review.
-- [x] Hardware DTB audit passed on evidence commit
-      `24443efb959e6d6c171487b61df96241fba8f7f8` (Actions run
-      `52214887414`).
+- [x] Hardware DTB audit passed on commit
+      `2df5173f4a17f812263ecb98b3672659a33051d6` (latest verified Actions
+      run `52215060764`, conclusion: success).
 
 ## Engineering gates before firmware image generation
 
@@ -34,8 +34,14 @@
 
 - [x] Pass DTB audit for the captured live DTB.
 - [x] Record nested `kernel` and `ubi` child `reg` properties.
-- [ ] Resolve NAND ECC mode and bad-block remapping (NMBM/BMT) behavior.
-- [ ] Confirm bootloader boot source, slot selection, kernel format, load/entry expectations.
+- [x] Record runtime ECC strength/step/threshold from MTD sysfs.
+- [ ] Resolve NAND ECC mode and bad-block remapping (NMBM/BMT) behavior;
+      live DTB inspection did not expose NMBM/BMT properties, which is not
+      sufficient to rule out bootloader/vendor remapping.
+- [ ] Confirm bootloader boot source, slot selection, kernel format,
+      load/entry expectations. Read-only evidence so far: `bootcmd=mtkautoboot`,
+      `bootdelay=0`, and FDT magic at offset zero of MTD4; image format
+      remains unclassified.
 - [ ] Confirm Ethernet switch/PHY topology and GPIO/LED/key wiring.
 
 ### Gate B — Factory data and MT7915
@@ -71,3 +77,15 @@ A successful compilation does not establish that an image is bootable or safe
 to install. No sysupgrade/factory image may be presented as installable until
 all gates above are reviewed. Never force image validation and never write
 bootloader, factory, or raw NAND partitions as a diagnostic shortcut.
+
+
+## Latest read-only boot-chain evidence
+
+- `/etc/fw_env.config`: `/dev/mtd1 0x0 0x20000 0x20000`.
+- `fw_printenv`: `bootcmd=mtkautoboot`, `bootdelay=0`.
+- MTD4 begins with FDT magic (`d0 0d fe ed`); only the first 64 bytes
+  were inspected. This is not enough to identify the complete image format.
+- No `mediatek,nmbm` or `mediatek,bmt` property was found in the inspected
+  live NAND node. Bad-block remapping remains unresolved.
+- OpenWrt 24.10 I-O DATA WN-DEAX1800GR source uses NMBM and BMT ranges, but
+  those settings are explicitly board-specific and are not transferable to KT6.
