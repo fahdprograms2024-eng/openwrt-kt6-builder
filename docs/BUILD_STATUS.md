@@ -472,10 +472,42 @@ from extracted payload bytes. No device writes were performed.
 - Workflow run `52230566714` then failed because the Python raw-regex
   patterns in the workflow contained doubled backslashes. The patterns
   were corrected to use normal regex whitespace escapes.
-- The corrected workflow is commit
-  `c4e200dddfe927db7a8fc3132e919f29ffc98536`; run `52230759121`
-  (workflow run #12) is queued. Its result is still pending.
-- These were validation-script defects, not evidence of an MT7915 driver
-  or hardware mismatch. The source facts documented above remain grounded
-  in the exact OpenWrt v24.10.8 package commit; the new automated check
-  must pass before marking that CI gate complete.
+- The corrected workflow at `c4e200dddfe927db7a8fc3132e919f29ffc98536`
+  was subsequently superseded by the final regex correction in commit
+  `1fc04b4ca597e6af50a537410812cac9450800f0`.
+- The first corrected-source run `52230759121` still failed because the
+  calibration-size regex expressions needed another correction. This was
+  a validation-script defect, not evidence of a driver or hardware mismatch.
+- The final run `52372444265` completed successfully. The exact pinned mt76
+  checkout, MT7915 EEPROM/pre-cal source assertions, ramips kernel preparation,
+  DTS preprocessing, DTC compilation, and all DTB property assertions passed.
+- Artifact `kt6-dts-candidate` was downloaded and checked locally:
+  ZIP size 3,332 bytes; GitHub artifact digest and downloaded ZIP SHA-256
+  both equal `3138d277bcc552c1e5069b661bd0dd0e8a2ad7c1bce92b305a5540143d6d6a00`.
+  The contained DTB is 12,402 bytes, Device Tree Blob v17, SHA-256
+  `baac5d9ca523484fc20609fcfb9073f3e086e2a8e14018ada64e890c51650ff3`.
+  This validates the candidate DTB and the source-audit assertions only;
+  it is not a kernel, initramfs, firmware, or sysupgrade build.
+
+
+## Final MT7915 source-audit and DTS CI pass (2026-12-28)
+
+- Final workflow run: `52372444265`, commit
+  `1fc04b4ca597e6af50a537410812cac9450800f0`, conclusion: success.
+- The exact OpenWrt v24.10.8 mt76 revision
+  `eb567bc7f9b692bbf1ddfe31dd740861c58ec85b` was checked out and the
+  MT7915 EEPROM/pre-cal source assertions passed, including EEPROM size,
+  pre-cal flag and offset, group/DPD calibration lengths, flash-mode/flag
+  condition, MTD-first read, NVMEM fallback, and factory partition bounds.
+- The pinned ramips kernel source preparation, DTS preprocessing, DTC
+  compilation, and candidate DTB assertions all passed.
+- Artifact `kt6-dts-candidate` (ZIP 3,332 bytes) was downloaded.
+  GitHub's artifact digest matches the downloaded ZIP SHA-256:
+  `3138d277bcc552c1e5069b661bd0dd0e8a2ad7c1bce92b305a5540143d6d6a00`.
+  It contains `mt7621_vikoomlink_kt6.dtb` (12,402 bytes, FDT v17),
+  SHA-256 `baac5d9ca523484fc20609fcfb9073f3e086e2a8e14018ada64e890c51650ff3`.
+- This is a successful DTS compile and static source audit. It does not
+  establish the actual unit's EEPROM pre-cal flag/data, vendor U-Boot FIT
+  acceptance, NAND remapping behavior, or safe update-container semantics.
+- No kernel, initramfs, firmware image, or sysupgrade package was built.
+  No device-side operation or flash write was performed.
