@@ -240,7 +240,7 @@
         "mkimage": false,
         "fit_check_sign": false
       },
-      "evidence": "Read-only strings output from /dev/mtd4; FIT metadata names found but property values/configuration contents not decoded.",
+      "evidence": "Read-only hexdumps of /dev/mtd4 FIT header, kernel metadata, FDT payload header, FDT metadata, and configuration tail.",
       "remaining_unknowns": [
         "default configuration value",
         "kernel and FDT image data offsets/sizes",
@@ -249,11 +249,51 @@
         "hash algorithms and digest verification",
         "whether any signature node or required signature policy exists",
         "vendor bootloader FIT acceptance and boot command behavior"
-      ]
+      ],
+      "default_configuration": "config-1",
+      "configuration_images": {
+        "kernel": "kernel-1",
+        "fdt": "fdt-1"
+      },
+      "kernel": {
+        "payload_offset": "0x000000e4",
+        "payload_size": "0x002b8435",
+        "type": "kernel",
+        "arch": "mips",
+        "os": "linux",
+        "compression": "lzma",
+        "load": "0x82000000",
+        "entry": "0x82000000",
+        "hash_algorithms": [
+          "crc32",
+          "sha1"
+        ]
+      },
+      "fdt": {
+        "payload_offset": "0x002b865c",
+        "totalsize_hex": "0x00002c0d",
+        "totalsize_bytes": 11277,
+        "type": "flat_dt",
+        "arch": "mips",
+        "compression": "none",
+        "compatible": [
+          "vikoomlink,kt6",
+          "mediatek,mt7621-soc"
+        ],
+        "hash_algorithms": [
+          "crc32",
+          "sha1"
+        ]
+      },
+      "signature_node_identified": false,
+      "signature_policy": "UNVERIFIED; no signature node was identified in inspected FIT metadata, but bootloader enforcement is not established.",
+      "hash_verification": "Hash nodes and digest bytes observed; digests have not been independently recomputed against extracted payloads.",
+      "bootloader_acceptance": "UNVERIFIED; existing FIT does not prove acceptance of a newly generated FIT."
     },
     "boot_source": "UNVERIFIED",
     "slot_selection": "UNVERIFIED",
-    "load_entry_expectations": "UNVERIFIED"
+    "load_entry_expectations": "Observed current image: kernel load=entry=0x82000000; acceptance requirements for a new image remain unverified.",
+    "boot_image_format": "FIT (Flattened Image Tree) CONFIRMED"
   },
   "mac": {
     "factory_cell": {
