@@ -61,7 +61,10 @@
 
 ### Gate C — Image and upgrade path
 
-- [ ] Determine vendor kernel wrapper and image acceptance rules.
+- [x] Identify the existing MTD4 kernel container as FIT.
+- [ ] Decode FIT default configuration, kernel/FDT payload metadata,
+      load/entry values, hash/signature policy, and vendor bootloader
+      acceptance rules.
 - [ ] Design image recipe from verified geometry, not a similar board.
 - [ ] Review sysupgrade platform handler and compatibility checks.
 - [ ] Ensure image size and UBI layout fit the actual device.
@@ -197,3 +200,15 @@ bootloader, factory, or raw NAND partitions as a diagnostic shortcut.
   unresolved and do not copy the same cell mapping to both ports.
 - FIT identification does not prove that the vendor bootloader accepts a
   newly built FIT. No device-side writes were performed.
+
+
+## FIT metadata-name inspection
+
+- [x] Confirmed FIT container and observed `kernel-1`, `fdt-1`, `hash-1`,
+      `hash-2`, and `configurations` names through read-only inspection.
+- [x] Confirmed property names `type`, `arch`, `compression`, `load`,
+      `entry`, and `default` are present.
+- [ ] Decode actual property values and FIT node contents. The remote router
+      does not have `dumpimage`, `fdtget`, `mkimage`, or `fit_check_sign`.
+- [ ] Verify hashes/signatures and the bootloader's FIT acceptance rules;
+      strings alone cannot establish either.
