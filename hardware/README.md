@@ -13,38 +13,50 @@ The DTB is a live hardware description, not a firmware image. Keep the
 original binary unchanged. Any DTS generated from it is an audit artifact and
 must not be treated as a ready-to-ship upstream DTS without review.
 
-## Device observations supplied from the running system
+## Confirmed running-system observations
 
+- OpenWrt 23.05.2, kernel 5.15.137, target `ramips/mt7621`.
 - SoC: MediaTek MT7621.
-- Wi-Fi PCIe devices: MT7915 family, two radios (2.4 GHz and 5 GHz).
-- NAND MTD table:
-  - `u-boot`: offset `0x00000000`, size `0x00080000`
-  - `u-boot-env`: offset `0x00080000`, size `0x00080000`
-  - `factory`: offset `0x00100000`, size `0x00080000`
-  - `firmware`: offset `0x00180000`, size `0x07a80000`
-  - `kernel`: offset `0x00180000`, size `0x00400000`
-  - `ubi`: offset `0x00580000`, size `0x07680000`
-- UBI reports 948 LEBs, 126,976-byte LEB size, and volumes `rootfs` and
-  `rootfs_data`.
-- Firmware currently uses MT7915 files `mt7915_rom_patch.bin`,
-  `mt7915_wa.bin`, and `mt7915_wm.bin`.
+- Wi-Fi: two MT7915-family PHYs, one 2.4 GHz and one 5 GHz.
+- Firmware files present: `mt7915_rom_patch.bin`, `mt7915_wa.bin`,
+  `mt7915_wm.bin`.
+- Reported EEPROM size: 3,584 bytes per PHY; the actual source and offsets
+  are not yet established.
 
-The MTD entries above are observations from `/proc/mtd`; the nested kernel/UBI
-layout must be checked against the decoded live DTB and actual vendor image
-format before being used in an OpenWrt image recipe.
+### MTD map
+
+| MTD | Offset | Size |
+|---|---:|---:|
+| u-boot | 0x00000000 | 0x00080000 |
+| u-boot-env | 0x00080000 | 0x00080000 |
+| factory | 0x00100000 | 0x00080000 |
+| firmware | 0x00180000 | 0x07a80000 |
+| kernel (nested) | 0x00180000 | 0x00400000 |
+| ubi (nested) | 0x00580000 | 0x07680000 |
+
+The MTD sysfs geometry reports 131,072-byte erase blocks, 2,048-byte pages,
+2,048-byte subpages, and 64-byte OOB. UBI reports 126,976-byte LEBs, 948
+total LEBs, 20 reserved physical eraseblocks, and zero bad physical
+eraseblocks at the time of capture. Its current volumes are `rootfs`
+(35 LEBs) and `rootfs_data` (889 LEBs).
+
+The kernel and UBI entries are nested partitions under `firmware`, not
+independent top-level flash regions. These observations do not identify the
+NAND ECC mode or the bootloader's bad-block remapping scheme.
 
 ## Important unresolved items
 
-1. NAND chip capacity, page/OOB/erase geometry, ECC mode, and whether the
-   bootloader uses NMBM, BMT, or another bad-block scheme.
-2. Whether the vendor bootloader expects a raw kernel, FIT, uImage, or a
-   proprietary wrapper; also which firmware slot/partition it boots.
-3. The exact factory partition byte layout and safe NVMEM cells.
-4. MT7915 EEPROM and precalibration source/offsets for both PCIe functions.
-5. Whether the existing `nand_do_upgrade` path is compatible with the
-   24.10 image layout. The presence of a handler in the old installation is
-   not proof of cross-version compatibility.
-6. Whether the live DTB is passed unchanged by the bootloader or has vendor
-   modifications at runtime.
+1. NAND controller ECC mode and whether the bootloader/kernel use NMBM, BMT,
+   or another bad-block scheme.
+2. Whether the bootloader expects a raw kernel, FIT, uImage, or proprietary
+   wrapper; which region/slot it boots; and its load/entry expectations.
+3. Exact factory partition byte layout and safe NVMEM cells. Raw factory and
+   calibration contents must not be committed to this repository.
+4. MT7915 EEPROM and precalibration source/offsets for each PCIe function.
+5. Whether the old `nand_do_upgrade` path is compatible with a 24.10 image.
+6. Whether the live DTB is passed unchanged by the bootloader or modified at
+   runtime by vendor code.
 
-No firmware installation is authorized by this repository's initial workflow.
+The captured boot-log grep sections in the latest diagnostic bundle did not
+return NAND/UBI or MT7915 initialization lines, so those log details remain
+unverified. No firmware installation is authorized by the initial workflow.
