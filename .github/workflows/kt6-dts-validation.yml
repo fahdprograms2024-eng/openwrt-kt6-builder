@@ -1,0 +1,212 @@
+name: KT6 DTS validation
+
+on:
+  push:
+    branches:
+      - "work/**"
+    paths:
+      - "openwrt-overlay/**"
+      - ".github/workflows/kt6-dts-validation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kt6-dts-validation-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  compile-kt6-dts:
+    name: Compile KT6 DTS against pinned OpenWrt source
+    runs-on: ubuntu-22.04
+    timeout-minutes: 45
+    steps:
+      - name: Check out KT6 bring-up repository
+        uses: actions/checkout@v4
+
+      - name: Install OpenWrt build prerequisites and dtc
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes             build-essential clang flex bison g++ gawk gcc-multilib             g++-multilib gettext git libncurses-dev libssl-dev             python3-setuptools rsync swig unzip zlib1g-dev file wget             device-tree-compiler
+
+      - name: Check out pinned OpenWrt source
+        run: |
+          git clone --depth 1 --branch v24.10.8             https://github.com/openwrt/openwrt.git openwrt
+          cp openwrt-overlay/target/linux/ramips/dts/mt7621_vikoomlink_kt6.dts             openwrt/target/linux/ramips/dts/
+
+      - name: Verify MT7915 EEPROM and pre-cal path in exact pinned mt76 source
+        working-directory: openwrt
+        shell: bash
+        run: |
+          set -euo pipefail
+          MT76_PIN="$(sed -n 's/^PKG_SOURCE_VERSION:=//p' package/kernel/mt76/Makefile | head -n1)"
+          test -n "$MT76_PIN"
+          git init ../mt76
+          git -C ../mt76 remote add origin https://github.com/openwrt/mt76.git
+          git -C ../mt76 fetch --depth=1 origin "$MT76_PIN"
+          git -C ../mt76 checkout --detach FETCH_HEAD
+          test "$(git -C ../mt76 rev-parse HEAD)" = "$MT76_PIN"
+          python3 - "$MT76_PIN" ../mt76 <<'PY'
+          import pathlib, re, sys
+          pin, root = sys.argv[1], pathlib.Path(sys.argv[2])
+          eeprom = (root / "mt7915/eeprom.c").read_text()
+          header = (root / "mt7915/eeprom.h").read_text()
+          driver_header = (root / "mt7915/mt7915.h").read_text()
+          mtd = (root / "eeprom.c").read_text()
+
+          checks = {
+              "MT7915 EEPROM size": (driver_header, r"#define\s+MT7915_EEPROM_SIZE\s+3584"),
+              "pre-cal flag offset": (header, r"MT_EE_DO_PRE_CAL\s*=\s*0x062"),
+              "pre-cal data offset": (header, r"MT_EE_PRECAL\s*=\s*0xe10"),
+              "group calibration size": (header, r"MT_EE_CAL_GROUP_SIZE_7915\s+\(49\s*\*\s*MT_EE_CAL_UNIT\s*\+\s*16\)"),
+              "DPD calibration size": (header, r"MT_EE_CAL_DPD_SIZE_V1\s+\(54\s*\*\s*MT_EE_CAL_UNIT\)"),
+          }
+          for label, (source, pattern) in checks.items():
+              if not re.search(pattern, source):
+                  raise SystemExit(f"FAIL: {label} in mt76 {pin}")
+              print(f"PASS: {label}")
+
+          for label, source, needle in [
+              ("pre-cal is conditional on flash mode and EEPROM flag", eeprom,
+               "if (!dev->flash_mode || !val)"),
+              ("pre-cal reads MTD first", eeprom,
+               "mt76_get_of_data_from_mtd(mdev, dev->cal, offs, size)"),
+              ("pre-cal has NVMEM fallback", eeprom,
+               'mt76_get_of_data_from_nvmem(mdev, dev->cal, "precal", size)'),
+              ("MTD offset is relative to the referenced partition", mtd,
+               "offset += be32_to_cpup(list)"),
+              ("MTD read uses the resolved offset", mtd,
+               "mtd_read(mtd, offset, len, &retlen, eep)"),
+          ]:
+              if needle not in source:
+                  raise SystemExit(f"FAIL: {label} in mt76 {pin}")
+              print(f"PASS: {label}")
+
+          cal_size = (49 * 1024 + 16) + (54 * 1024)
+          cal_offset = 0xe10
+          cal_end = cal_offset + cal_size
+          factory_size = 0x80000
+          if cal_end > factory_size:
+              raise SystemExit("FAIL: MT7915 pre-cal range exceeds factory partition")
+          print(f"PASS: conditional pre-cal window 0x{cal_offset:x}..0x{cal_end:x} fits 0x{factory_size:x}-byte factory partition")
+          PY
+
+      - name: Prepare pinned ramips kernel source
+        working-directory: openwrt
+        run: |
+          cat > .config <<'EOF'
+          CONFIG_TARGET_ramips=y
+          CONFIG_TARGET_ramips_mt7621=y
+          EOF
+          make defconfig
+          grep -E '^CONFIG_TARGET_(ramips|ramips_mt7621)=' .config
+          make target/linux/prepare -j2 V=s
+
+      - name: Preprocess, compile, and assert KT6 device tree
+        working-directory: openwrt
+        shell: bash
+        run: |
+          set -euo pipefail
+          KDIR="$(find build_dir -type d -path '*/linux-ramips_mt7621/linux-*' -print -quit)"
+          test -n "$KDIR"
+          test -f "$KDIR/include/dt-bindings/gpio/gpio.h"
+          cpp -nostdinc \
+            -I "$KDIR/include" \
+            -I target/linux/ramips/dts \
+            -undef -D__DTS__ -x assembler-with-cpp \
+            target/linux/ramips/dts/mt7621_vikoomlink_kt6.dts \
+            > /tmp/mt7621_vikoomlink_kt6.pp.dts
+          dtc -I dts -O dtb \
+            -o /tmp/mt7621_vikoomlink_kt6.dtb \
+            /tmp/mt7621_vikoomlink_kt6.pp.dts
+
+          DTB=/tmp/mt7621_vikoomlink_kt6.dtb
+          assert_eq() {
+            local actual="$1" expected="$2" label="$3"
+            if [[ "$actual" != "$expected" ]]; then
+              echo "FAIL: $label (expected '$expected', got '$actual')" >&2
+              exit 1
+            fi
+            echo "PASS: $label = $actual"
+          }
+          get_s() { fdtget -t s "$DTB" "$1" "$2"; }
+          get_x() { fdtget -t x "$DTB" "$1" "$2"; }
+
+          assert_eq "$(get_s / compatible)" \
+            "vikoomlink,kt6 mediatek,mt7621-soc" "root compatible"
+          assert_eq "$(get_s / model)" "Vikoomlink-Kt6" "board model"
+          assert_eq "$(get_s /chosen bootargs)" \
+            "console=ttyS0,115200" "chosen bootargs"
+          assert_eq "$(get_s /chosen bootargs-override)" \
+            "console=ttyS0,115200" "chosen bootargs override"
+          test -f target/linux/ramips/patches-6.6/314-MIPS-add-bootargs-override-property.patch
+          echo "PASS: pinned ramips kernel supports bootargs-override"
+
+          assert_eq "$(get_x /nand@1e003000/partitions/partition@0 reg)" \
+            "0 80000" "u-boot partition"
+          assert_eq "$(get_x /nand@1e003000/partitions/partition@80000 reg)" \
+            "80000 80000" "u-boot-env partition"
+          assert_eq "$(get_x /nand@1e003000/partitions/partition@100000 reg)" \
+            "100000 80000" "factory partition"
+          assert_eq "$(get_x /nand@1e003000/partitions/partition@180000 reg)" \
+            "180000 7a80000" "firmware partition"
+          assert_eq "$(get_x /nand@1e003000/partitions/partition@180000/partition@0 reg)" \
+            "0 400000" "nested kernel partition"
+          assert_eq "$(get_x /nand@1e003000/partitions/partition@180000/partition@400000 reg)" \
+            "400000 7680000" "nested UBI partition"
+
+          FACTORY=/nand@1e003000/partitions/partition@100000
+          CELL="$FACTORY/nvmem-layout/macaddr@8004"
+          assert_eq "$(get_s "$FACTORY/nvmem-layout" compatible)" \
+            "fixed-layout" "factory NVMEM layout"
+          assert_eq "$(get_s "$CELL" compatible)" "mac-base" "factory MAC cell type"
+          assert_eq "$(get_x "$CELL" reg)" "8004 6" "factory MAC cell offset/size"
+          CELL_PHANDLE="$(get_x "$CELL" phandle)"
+          assert_eq "$(get_x /ethernet@1e100000/mac@0 nvmem-cells)" \
+            "$CELL_PHANDLE 0" "GMAC0 MAC derivation"
+          assert_eq "$(get_x /ethernet@1e100000/mac@1 nvmem-cells)" \
+            "$CELL_PHANDLE fffffffd" "GMAC1 MAC derivation (-3)"
+
+          WAN_PHY_PHANDLE="$(get_x /ethernet@1e100000/mdio-bus/ethernet-phy@4 phandle)"
+          assert_eq "$(get_x /ethernet@1e100000/mac@1 phy-handle)" \
+            "$WAN_PHY_PHANDLE" "WAN PHY reference"
+          GMAC0_PHANDLE="$(get_x /ethernet@1e100000/mac@0 phandle)"
+          assert_eq "$(get_x /ethernet@1e100000/mdio-bus/switch@1f/ports/port@6 ethernet)" \
+            "$GMAC0_PHANDLE" "switch CPU port to GMAC0"
+
+          assert_eq "$(get_s /ethernet@1e100000/mdio-bus/switch@1f/ports/port@1 label)" \
+            "lan3" "LAN port 1 label"
+          assert_eq "$(get_s /ethernet@1e100000/mdio-bus/switch@1f/ports/port@2 label)" \
+            "lan2" "LAN port 2 label"
+          assert_eq "$(get_s /ethernet@1e100000/mdio-bus/switch@1f/ports/port@3 label)" \
+            "lan1" "LAN port 3 label"
+
+          FACTORY_PHANDLE="$(get_x "$FACTORY" phandle)"
+          assert_eq "$(get_x /pcie@1e140000/pcie@1,0/wifi@0,0 mediatek,mtd-eeprom)" \
+            "$FACTORY_PHANDLE 0" "MT7915 EEPROM partition reference"
+          assert_eq "$(get_x /keys/reset gpios | awk '{print $2, $3}')" \
+            "12 1" "reset key GPIO"
+          assert_eq "$(get_x /keys/wps gpios | awk '{print $2, $3}')" \
+            "4 1" "WPS key GPIO"
+          assert_eq "$(get_x /leds/led-0 gpios | awk '{print $2, $3}')" \
+            "6 1" "blue LED GPIO"
+          assert_eq "$(get_x /leds/led-1 gpios | awk '{print $2, $3}')" \
+            "8 1" "green LED GPIO"
+          assert_eq "$(get_x /leds/led-2 gpios | awk '{print $2, $3}')" \
+            "7 1" "red LED GPIO"
+
+          NAND_PROPS="$(fdtget -p "$DTB" /nand@1e003000)"
+          for forbidden in mediatek,bmt-v2 mediatek,nmbm mediatek,bbt; do
+            if grep -Fxq "$forbidden" <<<"$NAND_PROPS"; then
+              echo "FAIL: unexpected NAND remapping property $forbidden" >&2
+              exit 1
+            fi
+          done
+          echo "PASS: no unverified NAND remapping properties"
+      - name: Upload compiled candidate DTB
+        uses: actions/upload-artifact@v4
+        with:
+          name: kt6-dts-candidate
+          if-no-files-found: error
+          path: /tmp/mt7621_vikoomlink_kt6.dtb

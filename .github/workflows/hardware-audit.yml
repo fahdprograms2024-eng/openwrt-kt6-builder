@@ -1,0 +1,50 @@
+name: KT6 hardware audit
+
+on:
+  push:
+    branches:
+      - main
+      - "work/**"
+    paths:
+      - "hardware/**"
+      - "scripts/audit_dtb.py"
+      - ".github/workflows/hardware-audit.yml"
+  pull_request:
+    paths:
+      - "hardware/**"
+      - "scripts/audit_dtb.py"
+      - ".github/workflows/hardware-audit.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kt6-hardware-audit-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  audit-live-dtb:
+    name: Validate captured KT6 hardware description
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install device-tree compiler
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes device-tree-compiler
+
+      - name: Validate and decode live DTB
+        run: python3 scripts/audit_dtb.py
+
+      - name: Upload audit artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: kt6-hardware-audit
+          if-no-files-found: error
+          path: |
+            build/kt6-live-decoded.dts
+            build/kt6-audit-report.json

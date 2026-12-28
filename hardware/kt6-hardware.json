@@ -1,0 +1,367 @@
+{
+  "schema_version": 1,
+  "board": {
+    "compatible": "vikoomlink,kt6",
+    "model": "Vikoomlink-Kt6",
+    "soc": "mediatek,mt7621-soc",
+    "target": "ramips/mt7621",
+    "architecture": "mipsel_24kc"
+  },
+  "live_dtb": {
+    "path": "hardware/kt6-live.dtb",
+    "size_bytes": 12288,
+    "sha256": "f3801c566ec688775c340a9eae317dedc8df16f29088948bfee97d3e42df4831"
+  },
+  "wireless": {
+    "chipset": "MediaTek MT7915 family",
+    "radios": [
+      "2.4GHz",
+      "5GHz"
+    ],
+    "firmware_files_observed": [
+      "mt7915_rom_patch.bin",
+      "mt7915_wa.bin",
+      "mt7915_wm.bin"
+    ],
+    "calibration_mapping": {
+      "status": "DTB_REFERENCE_AND_DRIVER_MODEL_CONFIRMED",
+      "property": "mediatek,mtd-eeprom",
+      "phandle": "0x18",
+      "target_node": "/nand@1e003000/partitions/partition@100000",
+      "target_partition_label": "factory",
+      "offset_bytes": 0,
+      "scope": "One EEPROM reference is present on wifi@0,0. OpenWrt 24.10 MT7915 DBDC source review confirms PHY1 shares the same device EEPROM buffer; no independent PHY1 EEPROM reference is required.",
+      "note": "Do not read or publish raw factory/calibration contents.",
+      "driver_review": {
+        "source": "OpenWrt v24.10.0 package/kernel/mt76 pinned source 8e4f72b682e9070108536507c5e2720b18c3816d",
+        "mt7915_eeprom_size_bytes": 3584,
+        "single_eeprom_per_mt76_device": true,
+        "secondary_phy": "Allocated as MT_BAND1 only when DBDC is enabled; reads the same device EEPROM buffer. No second wifi@ node or independent EEPROM phandle is required by this driver model.",
+        "secondary_phy_mac": "Reads MT_EE_MAC_ADDR2 from the shared EEPROM; if invalid, derives a local address from MT_EE_MAC_ADDR. mt76_eeprom_override may use a child node with reg=1 or the parent node MAC.",
+        "precal": "When EEPROM flags request flash pre-calibration, mt7915_eeprom_load_precal reads from the same mediatek,mtd-eeprom MTD reference at MT_EE_PRECAL offset; if unavailable it tries NVMEM cell named precal.",
+        "interpretation": "The single live-DTB mediatek,mtd-eeprom reference on wifi@0,0 is consistent with the OpenWrt 24.10 MT7915 DBDC driver architecture. The two phy debugfs entries do not imply two independent EEPROM sources."
+      }
+    },
+    "eeprom_bytes_observed_in_debugfs": 3584,
+    "debugfs_eeprom_note": "A 3,584-byte EEPROM view was observed under each PHY debugfs directory. OpenWrt MT7915 DBDC source uses one shared EEPROM buffer per device; these observations must not be interpreted as two independent EEPROM sources."
+  },
+  "factory": {
+    "label": "factory",
+    "offset": "0x00100000",
+    "size": "0x00080000",
+    "compatible": "nvmem-cells",
+    "read_only_property_present": true,
+    "cells": {
+      "macaddr": {
+        "offset": "0x00008004",
+        "size_bytes": 6
+      }
+    }
+  },
+  "nand": {
+    "controller_compatible": "mediatek,mt7621-nfc",
+    "controller_status": "okay",
+    "mtd_observations": [
+      {
+        "name": "u-boot",
+        "offset": "0x00000000",
+        "size": "0x00080000"
+      },
+      {
+        "name": "u-boot-env",
+        "offset": "0x00080000",
+        "size": "0x00080000"
+      },
+      {
+        "name": "factory",
+        "offset": "0x00100000",
+        "size": "0x00080000"
+      },
+      {
+        "name": "firmware",
+        "offset": "0x00180000",
+        "size": "0x07a80000"
+      },
+      {
+        "name": "kernel",
+        "offset": "0x00180000",
+        "size": "0x00400000"
+      },
+      {
+        "name": "ubi",
+        "offset": "0x00580000",
+        "size": "0x07680000"
+      }
+    ],
+    "geometry_observed": {
+      "erase_size_bytes": 131072,
+      "page_size_bytes": 2048,
+      "oob_size_bytes": 64,
+      "subpage_size_bytes": 2048,
+      "ecc_strength_bits": 4,
+      "ecc_step_size_bytes": 512,
+      "bitflip_threshold": 3
+    },
+    "ecc_mode": "UNVERIFIED",
+    "bad_block_management": "UNVERIFIED",
+    "partition_hierarchy": {
+      "firmware": {
+        "node": "/nand@1e003000/partitions/partition@180000",
+        "label": "firmware",
+        "offset": "0x00180000",
+        "size": "0x07a80000",
+        "compatible": "fixed-partitions",
+        "children": [
+          {
+            "name": "kernel",
+            "node": "partition@0",
+            "offset_within_firmware": "0x00000000",
+            "absolute_offset": "0x00180000",
+            "size": "0x00400000"
+          },
+          {
+            "name": "ubi",
+            "node": "partition@400000",
+            "offset_within_firmware": "0x00400000",
+            "absolute_offset": "0x00580000",
+            "size": "0x07680000"
+          }
+        ],
+        "note": "The live DTB explicitly describes kernel and ubi as nested fixed partitions under firmware; the running system exposes them as MTD4 and MTD5."
+      }
+    },
+    "ubi": {
+      "leb_size_bytes": 126976,
+      "total_lebs_observed": 948,
+      "available_lebs_observed": 0,
+      "bad_physical_eraseblocks_observed": 0,
+      "reserved_physical_eraseblocks_observed": 20,
+      "volumes_observed": [
+        {
+          "name": "rootfs",
+          "lebs": 35,
+          "bytes": 4444160
+        },
+        {
+          "name": "rootfs_data",
+          "lebs": 889,
+          "bytes": 112881664
+        }
+      ]
+    },
+    "bad_block_management_observations": {
+      "live_dtb_nand_node": "/nand@1e003000",
+      "mediatek_nmbm_property_observed": false,
+      "mediatek_bmt_property_observed": false,
+      "conclusion": "UNVERIFIED; absence of these properties in the live DTB does not rule out bootloader/vendor remapping."
+    },
+    "driver_review": {
+      "source": "OpenWrt v24.10.0 target/linux/ramips/files/drivers/mtd/nand/raw/mt7621_nand.c",
+      "ecc": {
+        "mode": "Hardware ECC on host",
+        "sector_size_bytes": 512,
+        "strength_selection": "Automatically derived from available OOB bytes per sector; supported strengths are 4, 6, 8, 10, 12 bits.",
+        "observed_match": "With 2048-byte page and 64-byte OOB, 16 OOB bytes per 512-byte sector; 8 bytes remain after 8-byte FDM, giving the driver's 4-bit ECC selection. Matches captured runtime strength=4 and step=512.",
+        "dts_ecc_properties_required": false
+      },
+      "bad_block_management": {
+        "driver_hook": "mtk_bmt_attach() is called by the MT7621 NAND driver, but returns without enabling remapping unless the NAND node has mediatek,bmt-v2, mediatek,nmbm, or mediatek,bbt.",
+        "live_dtb_properties": "None of those properties were observed on the KT6 NAND node.",
+        "conclusion": "Do not add NMBM/BMT properties or remap ranges to KT6 DTS without additional evidence. This only describes Linux-side activation; bootloader/vendor NAND remapping remains a separate unresolved question."
+      }
+    }
+  },
+  "upgrade": {
+    "legacy_handler_observed": "nand_do_upgrade",
+    "cross_version_compatibility": "UNVERIFIED",
+    "boot_image_format": "UNVERIFIED",
+    "boot_slot_selection": "UNVERIFIED",
+    "openwrt_24_10_review": {
+      "platform_script": "target/linux/ramips/mt7621/base-files/lib/upgrade/platform.sh",
+      "platform_check_image": "REQUIRE_IMAGE_METADATA=1; platform_check_image only performs a Buffalo-specific check and otherwise returns success. KT6 needs an explicit board-specific check in the port rather than relying on this generic pass-through.",
+      "platform_do_upgrade": "KT6 is not in the v24.10.0 NAND board case list; unlisted boards fall through to default_do_upgrade. The KT6 port must add an explicit vikoomlink,kt6 case that calls nand_do_upgrade only after image/boot-chain compatibility is proven.",
+      "nand_defaults": {
+        "CI_KERNPART": "kernel",
+        "CI_UBIPART": "ubi",
+        "CI_ROOTPART": "rootfs",
+        "live_partition_labels_match": true,
+        "live_kernel_partition_size": "0x00400000",
+        "live_ubi_partition_size": "0x07680000",
+        "live_ubi_volumes": [
+          "rootfs",
+          "rootfs_data"
+        ]
+      },
+      "image_recipe_reference": {
+        "common_device_macro": "Device/nand",
+        "kernel_size": "4096k",
+        "block_size": "128k",
+        "page_size": "2048",
+        "match_to_live_geometry": "Kernel size, erase size and page size match the observed KT6 MTD/NAND geometry.",
+        "status": "REFERENCE ONLY; no KT6 image recipe created. UBI sizing, boot image format, bootloader acceptance and upgrade compatibility remain unverified."
+      }
+    }
+  },
+  "build_policy": {
+    "openwrt_ref": "v24.10.0",
+    "firmware_build_enabled": false,
+    "device_flash_enabled": false
+  },
+  "boot": {
+    "environment": {
+      "bootcmd": "mtkautoboot",
+      "bootdelay": 0,
+      "fw_env_config": "/dev/mtd1 0x0 0x20000 0x20000"
+    },
+    "kernel_partition_header": {
+      "first_4_bytes": "d00dfeed",
+      "format": "FIT (Flattened Image Tree) CONFIRMED",
+      "fdt_totalsize_hex": "0x002bb7b0",
+      "fdt_totalsize_bytes": 2865072,
+      "description": "MIPS OpenWrt FIT (Flattened Image Tree)",
+      "nodes_or_properties_observed_by_strings": [
+        "images",
+        "kernel-1",
+        "hash-1",
+        "hash-2",
+        "fdt-1",
+        "configurations",
+        "type",
+        "arch",
+        "compression",
+        "load",
+        "entry",
+        "default"
+      ],
+      "kernel_description": "MIPS OpenWrt Linux-5.15.137",
+      "tools_on_device": {
+        "dumpimage": false,
+        "fdtget": false,
+        "mkimage": false,
+        "fit_check_sign": false
+      },
+      "evidence": "Read-only hexdumps of /dev/mtd4 FIT header, kernel metadata, FDT payload header, FDT metadata, and configuration tail.",
+      "remaining_unknowns": [
+        "whether the vendor bootloader enforces a signature or other FIT policy",
+        "whether the vendor bootloader accepts a newly generated OpenWrt 24.10 FIT",
+        "boot source, slot selection, and exact boot-region behavior",
+        "whether FIT hash digests are accepted/recomputed by the vendor bootloader"
+      ],
+      "default_configuration": "config-1",
+      "configuration_images": {
+        "kernel": "kernel-1",
+        "fdt": "fdt-1"
+      },
+      "kernel": {
+        "payload_offset": "0x000000e4",
+        "payload_size": "0x002b8435",
+        "type": "kernel",
+        "arch": "mips",
+        "os": "linux",
+        "compression": "lzma",
+        "load": "0x82000000",
+        "entry": "0x82000000",
+        "hash_algorithms": [
+          "crc32",
+          "sha1"
+        ]
+      },
+      "fdt": {
+        "payload_offset": "0x002b865c",
+        "totalsize_hex": "0x00002c0d",
+        "totalsize_bytes": 11277,
+        "type": "flat_dt",
+        "arch": "mips",
+        "compression": "none",
+        "compatible": [
+          "vikoomlink,kt6",
+          "mediatek,mt7621-soc"
+        ],
+        "hash_algorithms": [
+          "crc32",
+          "sha1"
+        ]
+      },
+      "signature_node_identified": false,
+      "signature_policy": "UNVERIFIED; no signature node was identified in inspected FIT metadata, but bootloader enforcement is not established.",
+      "hash_verification": "Hash nodes and digest bytes observed; digests have not been independently recomputed against extracted payloads.",
+      "bootloader_acceptance": "UNVERIFIED; existing FIT does not prove acceptance of a newly generated FIT."
+    },
+    "boot_source": "UNVERIFIED",
+    "slot_selection": "UNVERIFIED",
+    "load_entry_expectations": "Observed current image: kernel load=entry=0x82000000; acceptance requirements for a new image remain unverified.",
+    "boot_image_format": "FIT (Flattened Image Tree) CONFIRMED"
+  },
+  "mac": {
+    "factory_cell": {
+      "phandle": "0x18",
+      "label": "factory",
+      "offset": "0x0000",
+      "size": "0x80000",
+      "mac_cell_offset": "0x8004",
+      "mac_cell_size": 6
+    },
+    "ethernet_mac_nodes": {
+      "mac@0": {
+        "nvmem_cells_phandle": "0x12",
+        "nvmem_cell_names": [
+          "mac-address"
+        ],
+        "driver_note": "Live DTB routes this GMAC to switch CPU port 6 at a 1 Gbit/s fixed link. It uses the factory MAC base cell with no increment property.",
+        "status": "absent (Device Tree default is okay)"
+      },
+      "mac@1": {
+        "nvmem_cells_phandle": "0x12",
+        "nvmem_cell_names": [
+          "mac-address"
+        ],
+        "driver_note": "Live DTB marks this GMAC as WAN on PHY address 4 and sets mac-address-increment = <0xfffffffd> (-3) while referencing the same factory base cell as mac@0. Preserve the observed -3 derivation using the OpenWrt 24.10 mac-base fixed-layout NVMEM mechanism; do not copy the legacy increment property without driver support.",
+        "status": "okay"
+      }
+    },
+    "shared_cell_phandle_resolution": "CONFIRMED: phandle 0x12 resolves to /nand@1e003000/partitions/partition@100000/macaddr@8004",
+    "interpretation": "The live DTB confirms a shared factory MAC base cell and an explicit -3 increment on WAN mac@1. This is not a duplicate-MAC design: the vendor DTB encodes a distinct WAN address derivation. For OpenWrt 24.10, use the supported fixed-layout mac-base NVMEM cell with index 0 for mac@0 and -3 for mac@1, then validate the built kernel's actual resulting addresses. Do not use the legacy mac-address-increment property unless support is separately added.",
+    "ethernet_mac_derivation": {
+      "status": "DERIVATION_OBSERVED; NEW_DTS_IMPLEMENTATION_REQUIRES_BUILD_VALIDATION",
+      "base_cell": "factory/macaddr@8004",
+      "base_offset": "0x8004",
+      "mac0_index": 0,
+      "mac1_index": -3,
+      "live_vendor_property": "mac@1: mac-address-increment = <0xfffffffd>",
+      "openwrt_24_10_support": "target/linux/generic/pending-6.6/804-nvmem-core-support-mac-base-fixed-layout-cells.patch implements mac-base cells in fixed-layout NVMEM and uses eth_addr_add() with a signed index. The legacy generic mac-address-increment patch is not present in the v24.10.0 tree.",
+      "proposed_dts_pattern": "Add nvmem-layout { compatible = \"fixed-layout\"; ... mac-base cell at 0x8004; }; bind mac@0 to cell index 0 and mac@1 to index -3.",
+      "caveat": "The actual MAC octets were not read or recorded. The resulting addresses and driver registration must be validated in a non-flashing build/test environment."
+    }
+  },
+  "wifi": {
+    "observed_nodes": [
+      {
+        "path": "/pcie@1e140000/pcie@1,0/wifi@0,0",
+        "compatible": "mediatek,mt76",
+        "mediatek_mtd_eeprom_phandle": "0x18",
+        "eeprom_offset": "0x00000000"
+      }
+    ],
+    "second_radio_reference": "No independent PHY1 EEPROM reference is present in live DTB; OpenWrt 24.10 MT7915 DBDC implementation uses the shared device EEPROM buffer."
+  },
+  "candidate_dts": {
+    "path": "openwrt-overlay/target/linux/ramips/dts/mt7621_vikoomlink_kt6.dts",
+    "status": "ADDED; COMPILATION_PENDING",
+    "based_on": "Decoded live KT6 DTB plus OpenWrt v24.10.0 target/linux/ramips/dts/mt7621.dtsi",
+    "includes": {
+      "nand_partition_tree": "Preserves u-boot, u-boot-env, factory, firmware with nested kernel and ubi partitions",
+      "ethernet": "GMAC0 fixed-link to switch CPU port 6; GMAC1 WAN to external MDIO PHY address 4",
+      "mac": "factory mac-base NVMEM cell at 0x8004; GMAC0 index 0; GMAC1 index 0xfffffffd (-3)",
+      "wireless": "PCIe1 MT7915 compatible mediatek,mt76; EEPROM phandle to factory offset 0",
+      "controls": "Reset GPIO18, WPS GPIO4, active-low blue/green/red status LEDs GPIO6/8/7"
+    },
+    "explicit_omissions": [
+      "No NMBM/BMT configuration",
+      "No firmware image recipe",
+      "No sysupgrade handler",
+      "No raw factory/calibration data"
+    ],
+    "validation_workflow": ".github/workflows/kt6-dts-validation.yml",
+    "validation_run": "https://github.com/fahdprograms2024-eng/openwrt-kt6-builder/actions/runs/52219134524"
+  }
+}
