@@ -131,3 +131,14 @@ OpenWrt 24.10's I-O DATA WN-DEAX1800GR is useful only as a source-code
 reference for MT7621/MT7915 patterns. Its NMBM/BMT ranges, factory layout,
 EEPROM/precal sizes, and partition map are board-specific and must not be
 copied to KT6.
+
+
+### FIT structure follow-up
+
+A read-only `strings` inspection confirms that `/dev/mtd4` is a FIT container.
+The visible strings include `images`, `kernel-1`, `hash-1`, `hash-2`, `fdt-1`,
+`configurations`, and property names `type`, `arch`, `compression`, `load`,
+`entry`, and `default`. The kernel description is `MIPS OpenWrt Linux-5.15.137`.
+The FIT header totalsize is `0x002bb7b0`. The router has no `dumpimage`,
+`fdtget`, `mkimage`, or `fit_check_sign` executable. These strings do not
+reveal actual property values, hash algorithms, or a signature policy.
