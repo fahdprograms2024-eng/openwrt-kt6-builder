@@ -51,6 +51,12 @@ jobs:
           make defconfig
           grep -E '^CONFIG_TARGET_(ramips|ramips_mt7621)=' .config
 
+      - name: Build OpenWrt host tools and cross toolchain
+        working-directory: openwrt
+        run: |
+          make -j2 tools/install V=s
+          make -j2 toolchain/install V=s
+
       - name: Compile OpenWrt Linux target
         working-directory: openwrt
         run: |
