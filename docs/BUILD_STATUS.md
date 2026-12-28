@@ -15,25 +15,33 @@
 - [x] Preserved the live DTB and recorded its SHA-256.
 - [x] Captured MTD offsets/sizes and NAND page/erase/OOB geometry.
 - [x] Captured UBI volume sizes and current bad-block count.
+- [x] Resolved live DTB MT7915 `mediatek,mtd-eeprom` phandle to the
+      `factory` partition at offset zero.
+- [x] Resolved factory `macaddr` NVMEM cell at offset `0x8004`, length 6.
+- [x] Captured runtime ECC strength (4 bits), step size (512 bytes), and
+      bitflip threshold (3) from MTD sysfs.
+- [x] Confirmed `kernel` and `ubi` are nested children of `firmware`.
 - [x] Added hardware evidence and an explicit uncertainty manifest.
-- [x] Added the first DTB audit workflow.
-- [ ] First CI run exposed a false-negative in the audit script's DTS text matching; the check is being corrected to read root properties directly with `fdtget`.
+- [ ] Verify the first DTB audit workflow result on the latest branch commit.
 
 ## Engineering gates before firmware image generation
 
 ### Gate A — Device tree and flash layout
 
 - [ ] Pass DTB audit and review the decoded live DTS.
-- [ ] Resolve NAND ECC and bad-block remapping (NMBM/BMT) behavior.
+- [ ] Inspect nested `kernel` and `ubi` child `reg` properties.
+- [ ] Resolve NAND ECC mode and bad-block remapping (NMBM/BMT) behavior.
 - [ ] Confirm bootloader boot source, slot selection, kernel format, load/entry expectations.
 - [ ] Confirm Ethernet switch/PHY topology and GPIO/LED/key wiring.
 
 ### Gate B — Factory data and MT7915
 
 - [ ] Map factory partition structure without publishing raw calibration data.
-- [ ] Identify EEPROM and precalibration offsets for each MT7915 PCIe function.
-- [ ] Confirm whether 3,584-byte EEPROM observation applies to both PHYs and how each is obtained.
-- [ ] Implement and test the 24.10 NVMEM/caldata path.
+- [x] Resolve the live DTB EEPROM phandle and its factory offset.
+- [ ] Reconcile the single observed EEPROM property with both MT7915 PHYs
+      and implement/test the OpenWrt 24.10 calibration path.
+- [ ] Confirm whether the 3,584-byte EEPROM observation applies to both PHYs
+      and how each is obtained.
 - [ ] Verify MAC address derivation and preserve unique addresses.
 
 ### Gate C — Image and upgrade path
@@ -47,7 +55,8 @@
 ### Gate D — Build and static validation
 
 - [ ] Add KT6 DTS and `mt7621.mk` device definition to pinned OpenWrt source.
-- [ ] Build kernel and image on GitHub Actions.
+- [ ] Build kernel and image on GitHub Actions only after the preceding
+      hardware and boot-chain gates are sufficiently resolved.
 - [ ] Run image metadata, partition, size, and package checks.
 - [ ] Produce an initramfs/recovery test image only if boot chain supports it.
 - [ ] Review logs and artifacts before field testing.
