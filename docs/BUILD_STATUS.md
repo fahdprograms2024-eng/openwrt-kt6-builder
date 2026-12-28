@@ -18,9 +18,9 @@
 - [x] Resolved live DTB MT7915 `mediatek,mtd-eeprom` phandle to the
       `factory` partition at offset zero for the observed `wifi@0,0` node.
 - [x] Resolved factory `macaddr` NVMEM cell at offset `0x8004`, length 6.
-- [x] Resolved Ethernet `mac@0` and `mac@1` NVMEM phandle `0x12` to
-      that same `factory/macaddr@8004` cell; final per-interface MAC derivation
-      remains unverified.
+- [x] Resolved Ethernet `mac@0` and `mac@1` to the shared
+      `factory/macaddr@8004` base cell and decoded GMAC1's vendor increment
+      value `0xfffffffd` (-3).
 - [x] Captured runtime ECC strength (4 bits), step size (512 bytes), and
       bitflip threshold (3) from MTD sysfs.
 - [x] Confirmed `kernel` and `ubi` are nested fixed partitions under
@@ -47,7 +47,7 @@
       load/entry values, and per-image hash algorithms from read-only MTD
       hexdumps. Vendor bootloader acceptance, signature enforcement, and
       boot region/slot behavior remain unresolved.
-- [ ] Confirm Ethernet switch/PHY topology and GPIO/LED/key wiring.
+- [x] Confirm Ethernet switch/PHY topology and GPIO/LED/key wiring from the live DTB.
 
 ### Gate B — Factory data and MT7915
 
@@ -153,8 +153,7 @@ bootloader, factory, or raw NAND partitions as a diagnostic shortcut.
 - [x] Confirm both KT6 GMAC child nodes are enabled by DT semantics:
       `mac@0` has no status property (default `okay`), and `mac@1` is
       explicitly `okay`. Both reference the same NVMEM cell.
-- [ ] Resolve the correct unique per-port MAC mapping. Do not duplicate the
-      shared NVMEM reference or invent an increment/second factory offset.
+- [x] Resolve the per-port MAC mapping: GMAC0 uses the factory base cell at index 0; GMAC1 uses the same `mac-base` cell with index `0xfffffffd` (-3). The candidate DTS encodes this through the OpenWrt 24.10 fixed-layout NVMEM support; compilation/runtime validation remains pending.
 
 
 
@@ -296,3 +295,36 @@ from extracted payload bytes. No device writes were performed.
 - Full DTS integration and static build validation against OpenWrt v24.10.0.
 - Safe NAND sysupgrade/recovery design. No firmware build or device write has
   been performed by the hardware-audit workflow.
+
+
+## KT6 DTS candidate added (2026-12-28)
+
+- Added candidate source:
+  `openwrt-overlay/target/linux/ramips/dts/mt7621_vikoomlink_kt6.dts`.
+- It is based on the decoded live DTB and the OpenWrt v24.10.0
+  `mt7621.dtsi` labels. It describes the three enabled LAN switch ports,
+  switch CPU port 6, external WAN PHY at MDIO address 4, PCIe1 MT7915
+  EEPROM reference, factory partition, nested kernel/UBI partitions,
+  reset/WPS keys, and three active-low status LEDs.
+- GMAC0 uses the factory `mac-base` NVMEM cell at index 0. GMAC1 uses
+  the same base cell with argument `0xfffffffd` (-3), matching the
+  live vendor DTB's `mac-address-increment` value. No MAC bytes were read.
+- No NMBM/BMT declarations are added. No image recipe or sysupgrade handler
+  has been added. This DTS is a candidate, not an installable firmware port.
+- Added workflow `.github/workflows/kt6-dts-validation.yml` to compile the
+  candidate against pinned OpenWrt v24.10.0 kernel headers and upload the
+  compiled DTB. Its first run must be reviewed for actual success before
+  marking DTS validation complete.
+
+### Remaining blockers before image generation
+
+1. Verify vendor bootloader acceptance and exact FIT/update container behavior.
+2. Determine bootloader-side NAND bad-block remapping without writing flash.
+3. Determine whether MT7915 EEPROM flags request flash pre-calibration; do not
+   export or read raw factory/calibration data.
+4. Review 24.10 NAND partition discovery and sysupgrade semantics against the
+   nested live partition tree.
+5. Compile and inspect the candidate DTB, then add the board network defaults
+   and only later design a guarded image recipe.
+6. Decide whether to remain on the now end-of-life OpenWrt 24.10 series or
+   rebase this bring-up to a maintained stable series before any release image.
