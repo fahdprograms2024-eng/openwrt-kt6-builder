@@ -77,6 +77,12 @@ The factory partition is marked compatible with `nvmem-cells` and has a
 read-only property. Its `macaddr@8004` cell has offset `0x8004` and
 length 6 bytes. No raw factory or calibration bytes were read or committed.
 
+The live DTB's Ethernet nodes `mac@0` and `mac@1` both reference NVMEM
+phandle `0x12`. Read-only phandle resolution confirms that it points to the
+same `macaddr@8004` cell under `factory` (offset `0x8004`, length 6). This
+establishes a shared NVMEM source, not the final MAC value assigned to each
+interface; per-interface derivation or transformation remains unverified.
+
 ## Important unresolved items
 
 1. NAND ECC mode and whether the bootloader/kernel use NMBM, BMT, or another
