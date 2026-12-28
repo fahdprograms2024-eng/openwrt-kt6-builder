@@ -95,3 +95,24 @@ length 6 bytes. No raw factory or calibration bytes were read or committed.
 
 No raw factory or calibration bytes are part of this repository. No firmware
 installation is authorized by the initial workflow.
+
+
+### Boot environment and kernel-header observations
+
+Read-only observations from the running device:
+
+- `/etc/fw_env.config`: `/dev/mtd1 0x0 0x20000 0x20000`.
+- `fw_printenv` reported `bootcmd=mtkautoboot` and `bootdelay=0`.
+- The first four bytes of `/dev/mtd4` are `d0 0d fe ed` (FDT magic).
+  Only the first 64 bytes were inspected. This alone does not establish
+  whether the vendor kernel payload is FIT, a plain FDT-wrapped image, or
+  another container, and does not establish bootloader acceptance rules.
+- The live NAND controller node did not expose `mediatek,nmbm` or
+  `mediatek,bmt` properties in the inspected properties. This is not proof
+  that no bootloader/vendor bad-block remapping is active; remapping remains
+  unverified.
+
+OpenWrt 24.10's I-O DATA WN-DEAX1800GR is useful only as a source-code
+reference for MT7621/MT7915 patterns. Its NMBM/BMT ranges, factory layout,
+EEPROM/precal sizes, and partition map are board-specific and must not be
+copied to KT6.
