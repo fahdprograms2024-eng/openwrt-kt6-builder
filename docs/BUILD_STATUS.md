@@ -57,14 +57,14 @@
       and implement/test the OpenWrt 24.10 calibration path.
 - [ ] Confirm whether the 3,584-byte EEPROM observation applies to both PHYs
       and how each is obtained.
-- [ ] Verify per-interface MAC address derivation and preserve unique addresses.
+- [x] Decode the live GMAC derivation metadata: `mac@1` uses the shared factory base cell with `mac-address-increment = <0xfffffffd>` (-3); `mac@0` uses the base address. OpenWrt 24.10 implementation will use the `mac-base` fixed-layout NVMEM mechanism, followed by build-time/runtime validation.
 
 ### Gate C — Image and upgrade path
 
 - [x] Identify the existing MTD4 kernel container as FIT.
-- [ ] Decode FIT default configuration, kernel/FDT payload metadata,
-      load/entry values, hash/signature policy, and vendor bootloader
-      acceptance rules.
+- [x] Decode FIT default configuration, kernel/FDT payload metadata,
+      load/entry values, and per-image hash algorithms. Signature enforcement
+      and vendor bootloader acceptance remain unresolved.
 - [ ] Design image recipe from verified geometry, not a similar board.
 - [ ] Review sysupgrade platform handler and compatibility checks.
 - [ ] Ensure image size and UBI layout fit the actual device.
@@ -244,3 +244,55 @@ The existing image establishes the format currently stored in MTD4, but does
 not prove that the bootloader accepts a newly generated FIT or that the legacy
 upgrade path is safe across versions. No hash was independently recomputed
 from extracted payload bytes. No device writes were performed.
+
+
+## Latest decoded FIT and live-DTB follow-up (2026-12-28)
+
+### FIT values now decoded from read-only MTD4 hexdumps
+
+- FIT totalsize: `0x002bb7b0` (2,865,072 bytes).
+- Default configuration: `config-1`; it references `kernel-1` and `fdt-1`.
+- Kernel payload: offset `0x000000e4`, size `0x002b8435`, type `kernel`,
+  arch `mips`, OS `linux`, compression `lzma`, load `0x82000000`,
+  entry `0x82000000`; hash nodes `crc32` and `sha1`.
+- FDT payload: offset `0x002b865c`, embedded FDT totalsize
+  `0x00002c0d` (11,277 bytes), type `flat_dt`, arch `mips`,
+  compression `none`; compatible includes `vikoomlink,kt6` and
+  `mediatek,mt7621-soc`; hash nodes `crc32` and `sha1`.
+- No signature node was identified in the inspected FIT metadata. This does
+  not prove the vendor bootloader has no signature enforcement.
+- Hash digest bytes were observed but not independently recomputed.
+
+### Live DTB details from successful GitHub Actions artifact
+
+- The latest hardware-audit run on branch HEAD
+  `7cf9f59778107eb4a651c9f1379e3aa7778f0a08` completed successfully
+  (push run `52218398339`, pull-request run `52218403730`).
+- GMAC0 (`mac@0`) is an RGMII fixed-link 1 Gbit/s connection to switch
+  CPU port 6. Switch ports 1, 2, and 3 are enabled and labelled LAN3, LAN2,
+  and LAN1 respectively; ports 0 and 4 are disabled.
+- GMAC1 (`mac@1`) is the WAN interface connected to PHY address 4.
+- Both GMAC nodes reference factory cell `macaddr@8004`, but the live DTB
+  explicitly carries `mac-address-increment = <0xfffffffd>` (-3) on
+  `mac@1`. This is the vendor's address-derivation clue; it must not be
+  treated as two intentionally identical MAC addresses.
+- OpenWrt v24.10.0 includes
+  `target/linux/generic/pending-6.6/804-nvmem-core-support-mac-base-fixed-layout-cells.patch`.
+  Its `mac-base` NVMEM layout uses `eth_addr_add()` with a signed index.
+  The legacy generic `mac-address-increment` patch is not present in the
+  v24.10.0 source tree. Proposed DTS mapping: base cell index 0 for GMAC0
+  and index -3 for GMAC1, subject to build validation.
+- The live DTS also confirms PCIe reset GPIO, Reset/WPS keys, and blue/green/red
+  status LEDs. No LED/key remapping is needed unless source-tree bindings
+  differ during DTS integration.
+
+### Current blocking gates
+
+- Vendor bootloader acceptance of a newly generated FIT, signature policy,
+  boot source/slot selection, and upgrade container behavior.
+- NAND bad-block remapping behavior, including any bootloader-side scheme.
+- MT7915 flash pre-calibration flags/region, without reading or exporting
+  raw factory/calibration data.
+- Full DTS integration and static build validation against OpenWrt v24.10.0.
+- Safe NAND sysupgrade/recovery design. No firmware build or device write has
+  been performed by the hardware-audit workflow.
