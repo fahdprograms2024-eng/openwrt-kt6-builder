@@ -2,7 +2,7 @@
 
 ## Baseline
 
-- OpenWrt source ref: `v24.10.0`
+- OpenWrt source ref: `v24.10.8`
 - Target/subtarget: `ramips/mt7621`
 - Board: `vikoomlink,kt6`
 - SoC: MediaTek MT7621
@@ -278,8 +278,8 @@ from extracted payload bytes. No device writes were performed.
 - OpenWrt v24.10.0 includes
   `target/linux/generic/pending-6.6/804-nvmem-core-support-mac-base-fixed-layout-cells.patch`.
   Its `mac-base` NVMEM layout uses `eth_addr_add()` with a signed index.
-  The legacy generic `mac-address-increment` patch is not present in the
-  v24.10.0 source tree. Proposed DTS mapping: base cell index 0 for GMAC0
+  The legacy generic `mac-address-increment` patch was not present in the
+  v24.10.0 source tree; recheck this against v24.10.8 before integration. Proposed DTS mapping: base cell index 0 for GMAC0
   and index -3 for GMAC1, subject to build validation.
 - The live DTS also confirms PCIe reset GPIO, Reset/WPS keys, and blue/green/red
   status LEDs. No LED/key remapping is needed unless source-tree bindings
@@ -292,7 +292,7 @@ from extracted payload bytes. No device writes were performed.
 - NAND bad-block remapping behavior, including any bootloader-side scheme.
 - MT7915 flash pre-calibration flags/region, without reading or exporting
   raw factory/calibration data.
-- Full DTS integration and static build validation against OpenWrt v24.10.0.
+- Full DTS integration and static build validation against OpenWrt v24.10.8.
 - Safe NAND sysupgrade/recovery design. No firmware build or device write has
   been performed by the hardware-audit workflow.
 
@@ -301,8 +301,8 @@ from extracted payload bytes. No device writes were performed.
 
 - Added candidate source:
   `openwrt-overlay/target/linux/ramips/dts/mt7621_vikoomlink_kt6.dts`.
-- It is based on the decoded live DTB and the OpenWrt v24.10.0
-  `mt7621.dtsi` labels. It describes the three enabled LAN switch ports,
+- It is based on the decoded live DTB and the OpenWrt 24.10 `mt7621.dtsi`
+  labels; validation is now pinned to release v24.10.8. It describes the three enabled LAN switch ports,
   switch CPU port 6, external WAN PHY at MDIO address 4, PCIe1 MT7915
   EEPROM reference, factory partition, nested kernel/UBI partitions,
   reset/WPS keys, and three active-low status LEDs.
@@ -312,7 +312,7 @@ from extracted payload bytes. No device writes were performed.
 - No NMBM/BMT declarations are added. No image recipe or sysupgrade handler
   has been added. This DTS is a candidate, not an installable firmware port.
 - Added workflow `.github/workflows/kt6-dts-validation.yml` to compile the
-  candidate against pinned OpenWrt v24.10.0 kernel headers and upload the
+  candidate against pinned OpenWrt v24.10.8 kernel headers and upload the
   compiled DTB. Its first run must be reviewed for actual success before
   marking DTS validation complete.
 
@@ -326,5 +326,25 @@ from extracted payload bytes. No device writes were performed.
    nested live partition tree.
 5. Compile and inspect the candidate DTB, then add the board network defaults
    and only later design a guarded image recipe.
-6. Decide whether to remain on the now end-of-life OpenWrt 24.10 series or
-   rebase this bring-up to a maintained stable series before any release image.
+6. OpenWrt 24.10 is end-of-life; treat this requested 24.10.8 baseline as
+   a compatibility/bring-up target only, not a security-maintained release.
+   Rebase to a maintained stable series before any field-ready image.
+
+
+## Baseline update and DTS workflow correction (2026-12-28)
+
+- The requested source baseline is now the latest published 24.10 point
+  release, OpenWrt `v24.10.8`, replacing `v24.10.0` in the DTS workflow.
+- The previous DTS validation run against v24.10.0 failed before preprocessing:
+  the workflow had not selected the `ramips/mt7621` target, so the expected
+  kernel build directory was not created. This was a workflow configuration
+  failure; it did not establish whether the candidate DTS compiles.
+- The workflow now seeds `.config` with `CONFIG_TARGET_ramips=y` and
+  `CONFIG_TARGET_ramips_mt7621=y` before `make defconfig` and
+  `make target/linux/prepare`.
+- The next successful run must still prove DTS preprocessing, DTC compilation,
+  and DTB property assertions. No kernel image, firmware image, sysupgrade
+  package, or device write is part of this workflow.
+- OpenWrt 24.10 reached end of security support in September 2026. Version
+  24.10.8 is selected because it is the latest release in the requested
+  series, not because it remains security-supported.
