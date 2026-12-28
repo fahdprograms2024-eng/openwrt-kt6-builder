@@ -32,7 +32,16 @@
       "target_partition_label": "factory",
       "offset_bytes": 0,
       "scope": "Observed on wifi@0,0 only; mapping for the second PHY remains to be established.",
-      "note": "Do not read or publish raw factory/calibration contents."
+      "note": "Do not read or publish raw factory/calibration contents.",
+      "driver_review": {
+        "source": "OpenWrt v24.10.0 package/kernel/mt76 pinned source 8e4f72b682e9070108536507c5e2720b18c3816d",
+        "mt7915_eeprom_size_bytes": 3584,
+        "single_eeprom_per_mt76_device": true,
+        "secondary_phy": "Allocated as MT_BAND1 only when DBDC is enabled; reads the same device EEPROM buffer. No second wifi@ node or independent EEPROM phandle is required by this driver model.",
+        "secondary_phy_mac": "Reads MT_EE_MAC_ADDR2 from the shared EEPROM; if invalid, derives a local address from MT_EE_MAC_ADDR. mt76_eeprom_override may use a child node with reg=1 or the parent node MAC.",
+        "precal": "When EEPROM flags request flash pre-calibration, mt7915_eeprom_load_precal reads from the same mediatek,mtd-eeprom MTD reference at MT_EE_PRECAL offset; if unavailable it tries NVMEM cell named precal.",
+        "interpretation": "The single live-DTB mediatek,mtd-eeprom reference on wifi@0,0 is consistent with the OpenWrt 24.10 MT7915 DBDC driver architecture. The two phy debugfs entries do not imply two independent EEPROM sources."
+      }
     }
   },
   "factory": {
@@ -144,6 +153,21 @@
       "mediatek_nmbm_property_observed": false,
       "mediatek_bmt_property_observed": false,
       "conclusion": "UNVERIFIED; absence of these properties in the live DTB does not rule out bootloader/vendor remapping."
+    },
+    "driver_review": {
+      "source": "OpenWrt v24.10.0 target/linux/ramips/files/drivers/mtd/nand/raw/mt7621_nand.c",
+      "ecc": {
+        "mode": "Hardware ECC on host",
+        "sector_size_bytes": 512,
+        "strength_selection": "Automatically derived from available OOB bytes per sector; supported strengths are 4, 6, 8, 10, 12 bits.",
+        "observed_match": "With 2048-byte page and 64-byte OOB, 16 OOB bytes per 512-byte sector; 8 bytes remain after 8-byte FDM, giving the driver's 4-bit ECC selection. Matches captured runtime strength=4 and step=512.",
+        "dts_ecc_properties_required": false
+      },
+      "bad_block_management": {
+        "driver_hook": "mtk_bmt_attach() is called by the MT7621 NAND driver, but returns without enabling remapping unless the NAND node has mediatek,bmt-v2, mediatek,nmbm, or mediatek,bbt.",
+        "live_dtb_properties": "None of those properties were observed on the KT6 NAND node.",
+        "conclusion": "Do not add NMBM/BMT properties or remap ranges to KT6 DTS without additional evidence. This only describes Linux-side activation; bootloader/vendor NAND remapping remains a separate unresolved question."
+      }
     }
   },
   "upgrade": {
@@ -186,17 +210,19 @@
         "nvmem_cells_phandle": "0x12",
         "nvmem_cell_names": [
           "mac-address"
-        ]
+        ],
+        "driver_note": "Linux 6.6 MediaTek Ethernet driver obtains each MAC from its own MAC child node using of_get_ethdev_address; no automatic increment was found in this path."
       },
       "mac@1": {
         "nvmem_cells_phandle": "0x12",
         "nvmem_cell_names": [
           "mac-address"
-        ]
+        ],
+        "driver_note": "Same NVMEM cell as mac@0. If both GMAC nodes are enabled, the standard driver path can assign the same address to both; do not assume automatic increment. Confirm node status/runtime mapping before defining separate cells."
       }
     },
     "shared_cell_phandle_resolution": "CONFIRMED: phandle 0x12 resolves to /nand@1e003000/partitions/partition@100000/macaddr@8004",
-    "interpretation": "Both Ethernet MAC nodes reference the same NVMEM cell at factory offset 0x8004 (length 6). This confirms a shared source cell only; it does not establish the final per-interface MAC assignment or whether the driver transforms/derives addresses."
+    "interpretation": "Both Ethernet MAC nodes reference the same NVMEM cell at factory offset 0x8004 (length 6). This confirms a shared source cell only; it does not establish the final per-interface MAC assignment or whether the driver transforms/derives addresses. OpenWrt 24.10's MT7621 Ethernet driver reads the address from each MAC child node directly; it does not increment the NVMEM value in this path. Since both live nodes reference one cell, duplicate addresses are a risk if both GMACs are enabled."
   },
   "wifi": {
     "observed_nodes": [

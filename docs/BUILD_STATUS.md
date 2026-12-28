@@ -92,3 +92,61 @@ bootloader, factory, or raw NAND partitions as a diagnostic shortcut.
   live NAND node. Bad-block remapping remains unresolved.
 - OpenWrt 24.10 I-O DATA WN-DEAX1800GR source uses NMBM and BMT ranges, but
   those settings are explicitly board-specific and are not transferable to KT6.
+
+
+## OpenWrt 24.10 driver-source findings (pinned source review)
+
+### MT7915 EEPROM and DBDC
+
+- [x] Reviewed OpenWrt's pinned mt76 source
+      `8e4f72b682e9070108536507c5e2720b18c3816d`.
+- [x] Confirmed `MT7915_EEPROM_SIZE = 3584`, matching the observed
+      debugfs file size.
+- [x] Confirmed `mt76_eeprom_init()` reads the device node's
+      `mediatek,mtd-eeprom` phandle and offset, resolves the referenced
+      MTD partition, and reads the requested EEPROM length.
+- [x] Confirmed the MT7915 DBDC secondary PHY is allocated as
+      `MT_BAND1` under the same `mt7915_dev` and reads the shared
+      `dev->mt76.eeprom.data` buffer. A second `wifi@` DT node or second
+      EEPROM phandle is not required by this driver architecture.
+- [x] Confirmed secondary PHY MAC selection uses `MT_EE_MAC_ADDR2`,
+      with a local-address derivation fallback from the primary EEPROM MAC;
+      `mt76_eeprom_override()` can override by a band child node with
+      `reg = <1>` or by the parent node.
+- [x] Confirmed optional flash pre-calibration uses the same
+      `mediatek,mtd-eeprom` MTD reference at the EEPROM-defined
+      `MT_EE_PRECAL` offset, then falls back to NVMEM cell `precal`.
+- [x] Confirmed OpenWrt's `11-mt76-caldata` hotplug script has a special
+      workaround only for `netis,n6`; KT6's direct MTD reference does not
+      require that Netis-specific EEPROM rewrite.
+- [ ] Determine whether the KT6 EEPROM flags request flash pre-cal data and
+      whether the corresponding region is readable within the factory
+      partition. This can be resolved from driver logs/runtime metadata
+      without exporting raw calibration bytes.
+
+### MT7621 NAND ECC and remapping
+
+- [x] Confirmed the OpenWrt 24.10 MT7621 NAND driver uses host hardware ECC,
+      512-byte sectors, and chooses ECC strength from the available OOB
+      space. For the observed 2 KiB page / 64-byte OOB geometry, the
+      calculated strength is 4 bits, matching runtime observations.
+- [x] Confirmed no explicit ECC mode/strength DTS property is required by
+      this driver path; do not hard-code one.
+- [x] Confirmed the MT7621 NAND driver calls `mtk_bmt_attach()`, but the
+      helper only activates Linux-side BMT/NMBM when the NAND DT node has
+      `mediatek,bmt-v2`, `mediatek,nmbm`, or `mediatek,bbt`.
+- [x] None of those activation properties were present in the captured KT6
+      live NAND node. Do not add them or invent remap ranges.
+- [ ] Determine whether the vendor bootloader independently performs NAND
+      bad-block remapping; this is distinct from Linux BMT activation.
+
+### Ethernet MAC mapping
+
+- [x] Reviewed the Linux 6.6 MediaTek Ethernet driver path: each GMAC MAC
+      child node is passed to `of_get_ethdev_address()`; this path does not
+      automatically increment the NVMEM cell value.
+- [ ] Confirm whether both KT6 GMAC child nodes are enabled and used. Both
+      currently reference the same NVMEM cell, so duplicate addresses are
+      possible if both are active. Do not invent an increment or a second
+      factory offset.
+
