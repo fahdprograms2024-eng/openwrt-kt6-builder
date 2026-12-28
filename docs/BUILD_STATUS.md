@@ -374,14 +374,46 @@ from extracted payload bytes. No device writes were performed.
 - A second workflow pass (`52220325329`) now adds explicit automated
   assertions for these hardware mappings. Its result must be reviewed
   before treating the expanded validation as complete.
-- Important unresolved boot-argument difference: the vendor live DTB has
-  `chosen.bootargs = "console=ttyS0,115200 firmware1"` and a separate
-  `bootargs-override = "console=ttyS0,115200"`; the candidate currently
-  sets only `bootargs = "console=ttyS0,115200"`. Runtime `/proc/cmdline`
-  previously showed only the console argument, but the vendor bootloader's
-  handling of `firmware1` and `bootargs-override` is not established.
-  Do not add/remove slot arguments or design a bootable FIT until this is
-  resolved from the bootloader/update behavior.
+- Boot-argument follow-up: OpenWrt v24.10.8 contains
+  `target/linux/ramips/patches-6.6/314-MIPS-add-bootargs-override-property.patch`.
+  On MIPS this makes `chosen.bootargs-override` replace the bootloader or
+  DT-provided command line. The live vendor DTB contains
+  `bootargs = "console=ttyS0,115200 firmware1"` plus
+  `bootargs-override = "console=ttyS0,115200"`, and the observed runtime
+  `/proc/cmdline` is exactly the override value. This resolves the Linux
+  kernel command-line behavior: `firmware1` is not passed to Linux when
+  this override is active. The candidate now mirrors both chosen properties
+  and the workflow asserts them and verifies the pinned kernel patch exists.
+  This does NOT establish whether the bootloader uses `firmware1` internally
+  for slot selection before starting Linux; slot selection, FIT acceptance,
+  and update-container behavior remain unresolved.
 - This workflow compiles only the candidate DTB. It does not build the
   OpenWrt kernel, a firmware image, an initramfs, or sysupgrade package.
   No device-side changes have been made.
+
+
+## Bootargs override analysis and validation (2026-12-28)
+
+- Reviewed the exact OpenWrt v24.10.8 patch
+  `target/linux/ramips/patches-6.6/314-MIPS-add-bootargs-override-property.patch`.
+  Its MIPS early command-line code replaces the bootloader/DT command line
+  with `/chosen/bootargs-override` when that property is present.
+- The live KT6 vendor DTB has
+  `bootargs = "console=ttyS0,115200 firmware1"` and
+  `bootargs-override = "console=ttyS0,115200"`. The captured runtime
+  `/proc/cmdline` contains only `console=ttyS0,115200`, consistent with
+  the override taking effect.
+- Updated the candidate DTS to carry the same explicit
+  `bootargs-override = "console=ttyS0,115200"` while retaining the
+  console-only `bootargs`.
+- Extended CI to assert both chosen properties and check that the pinned
+  v24.10.8 ramips kernel patch is present. This confirms Linux command-line
+  override behavior, not U-Boot's pre-kernel slot selection or NAND update
+  behavior. The `firmware1` token must not be interpreted as proof of an
+  A/B slot scheme.
+- The expanded DTS workflow run `52220325329` completed successfully.
+  Artifact `kt6-dts-candidate` (12,348-byte DTB) was downloaded; ZIP
+  SHA-256 matches GitHub's artifact digest:
+  `53cdafd1a05ff554441157d26de37a3385dfc0da53a6e42ee832b0801c3f30eb`.
+  The workflow's DTC and fdtget assertions passed. This remains DTS-only
+  validation, not a kernel or firmware image build.
