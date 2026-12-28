@@ -348,3 +348,40 @@ from extracted payload bytes. No device writes were performed.
 - OpenWrt 24.10 reached end of security support in September 2026. Version
   24.10.8 is selected because it is the latest release in the requested
   series, not because it remains security-supported.
+
+
+## Candidate DTS compile and artifact inspection (2026-12-28)
+
+- GitHub Actions run `52219517935` completed with conclusion `success`
+  against OpenWrt `v24.10.8` at source commit
+  `b56e0e5cec0d88c563232a190665378415ea2b14`.
+- All workflow steps succeeded: target configuration, ramips kernel source
+  preparation, C preprocessor, DTC compilation, and artifact upload.
+- Artifact `kt6-dts-candidate` (12,348-byte DTB; SHA-256
+  `7f7a5212c1f60ede61906a8caf4e12228d13171300a63b465455bc3cf9ae88f1`)
+  was downloaded and structurally inspected.
+- Confirmed in the generated DTB: KT6 root compatible/model; u-boot,
+  u-boot-env, factory, firmware and nested kernel/UBI partition ranges;
+  factory fixed-layout NVMEM cell at relative offset `0x8004`, length 6;
+  GMAC0 NVMEM index 0 and GMAC1 index -3; WAN PHY reference to MDIO
+  address 4; switch CPU port 6 connected to GMAC0; LAN labels; MT7915
+  EEPROM reference to factory offset 0; reset/WPS GPIOs; blue/green/red
+  LED GPIOs. No NMBM/BMT activation properties were introduced.
+- Confirmed directly in the v24.10.8 source that the
+  `mac-base` fixed-layout NVMEM patch is present. Its post-processing uses
+  `eth_addr_add()` with a signed index, matching the candidate's -3
+  GMAC1 offset representation.
+- A second workflow pass (`52220325329`) now adds explicit automated
+  assertions for these hardware mappings. Its result must be reviewed
+  before treating the expanded validation as complete.
+- Important unresolved boot-argument difference: the vendor live DTB has
+  `chosen.bootargs = "console=ttyS0,115200 firmware1"` and a separate
+  `bootargs-override = "console=ttyS0,115200"`; the candidate currently
+  sets only `bootargs = "console=ttyS0,115200"`. Runtime `/proc/cmdline`
+  previously showed only the console argument, but the vendor bootloader's
+  handling of `firmware1` and `bootargs-override` is not established.
+  Do not add/remove slot arguments or design a bootable FIT until this is
+  resolved from the bootloader/update behavior.
+- This workflow compiles only the candidate DTB. It does not build the
+  OpenWrt kernel, a firmware image, an initramfs, or sysupgrade package.
+  No device-side changes have been made.
