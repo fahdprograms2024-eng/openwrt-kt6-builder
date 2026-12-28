@@ -46,7 +46,7 @@ jobs:
           grep -E '^CONFIG_TARGET_(ramips|ramips_mt7621)=' .config
           make target/linux/prepare -j2 V=s
 
-      - name: Preprocess and compile KT6 device tree
+      - name: Preprocess, compile, and assert KT6 device tree
         working-directory: openwrt
         shell: bash
         run: |
@@ -54,13 +54,93 @@ jobs:
           KDIR="$(find build_dir -type d -path '*/linux-ramips_mt7621/linux-*' -print -quit)"
           test -n "$KDIR"
           test -f "$KDIR/include/dt-bindings/gpio/gpio.h"
-          cpp -nostdinc             -I "$KDIR/include"             -I target/linux/ramips/dts             -undef -D__DTS__ -x assembler-with-cpp             target/linux/ramips/dts/mt7621_vikoomlink_kt6.dts             > /tmp/mt7621_vikoomlink_kt6.pp.dts
-          dtc -I dts -O dtb             -o /tmp/mt7621_vikoomlink_kt6.dtb             /tmp/mt7621_vikoomlink_kt6.pp.dts
-          fdtget -t s /tmp/mt7621_vikoomlink_kt6.dtb / compatible
-          fdtget -t s /tmp/mt7621_vikoomlink_kt6.dtb / model
-          fdtget -t x /tmp/mt7621_vikoomlink_kt6.dtb             /nand@1e003000/partitions/partition@180000/partition@400000 reg
-          fdtget -t x /tmp/mt7621_vikoomlink_kt6.dtb             /ethernet@1e100000/mac@1 nvmem-cells
+          cpp -nostdinc \
+            -I "$KDIR/include" \
+            -I target/linux/ramips/dts \
+            -undef -D__DTS__ -x assembler-with-cpp \
+            target/linux/ramips/dts/mt7621_vikoomlink_kt6.dts \
+            > /tmp/mt7621_vikoomlink_kt6.pp.dts
+          dtc -I dts -O dtb \
+            -o /tmp/mt7621_vikoomlink_kt6.dtb \
+            /tmp/mt7621_vikoomlink_kt6.pp.dts
 
+          DTB=/tmp/mt7621_vikoomlink_kt6.dtb
+          assert_eq() {
+            local actual="$1" expected="$2" label="$3"
+            if [[ "$actual" != "$expected" ]]; then
+              echo "FAIL: $label (expected '$expected', got '$actual')" >&2
+              exit 1
+            fi
+            echo "PASS: $label = $actual"
+          }
+          get_s() { fdtget -t s "$DTB" "$1" "$2"; }
+          get_x() { fdtget -t x "$DTB" "$1" "$2"; }
+
+          assert_eq "$(get_s / compatible)" \
+            "vikoomlink,kt6 mediatek,mt7621-soc" "root compatible"
+          assert_eq "$(get_s / model)" "Vikoomlink-Kt6" "board model"
+
+          assert_eq "$(get_x /nand@1e003000/partitions/partition@0 reg)" \
+            "0 80000" "u-boot partition"
+          assert_eq "$(get_x /nand@1e003000/partitions/partition@80000 reg)" \
+            "80000 80000" "u-boot-env partition"
+          assert_eq "$(get_x /nand@1e003000/partitions/partition@100000 reg)" \
+            "100000 80000" "factory partition"
+          assert_eq "$(get_x /nand@1e003000/partitions/partition@180000 reg)" \
+            "180000 7a80000" "firmware partition"
+          assert_eq "$(get_x /nand@1e003000/partitions/partition@180000/partition@0 reg)" \
+            "0 400000" "nested kernel partition"
+          assert_eq "$(get_x /nand@1e003000/partitions/partition@180000/partition@400000 reg)" \
+            "400000 7680000" "nested UBI partition"
+
+          FACTORY=/nand@1e003000/partitions/partition@100000
+          CELL="$FACTORY/nvmem-layout/macaddr@8004"
+          assert_eq "$(get_s "$FACTORY/nvmem-layout" compatible)" \
+            "fixed-layout" "factory NVMEM layout"
+          assert_eq "$(get_s "$CELL" compatible)" "mac-base" "factory MAC cell type"
+          assert_eq "$(get_x "$CELL" reg)" "8004 6" "factory MAC cell offset/size"
+          CELL_PHANDLE="$(get_x "$CELL" phandle)"
+          assert_eq "$(get_x /ethernet@1e100000/mac@0 nvmem-cells)" \
+            "$CELL_PHANDLE 0" "GMAC0 MAC derivation"
+          assert_eq "$(get_x /ethernet@1e100000/mac@1 nvmem-cells)" \
+            "$CELL_PHANDLE fffffffd" "GMAC1 MAC derivation (-3)"
+
+          WAN_PHY_PHANDLE="$(get_x /ethernet@1e100000/mdio-bus/ethernet-phy@4 phandle)"
+          assert_eq "$(get_x /ethernet@1e100000/mac@1 phy-handle)" \
+            "$WAN_PHY_PHANDLE" "WAN PHY reference"
+          GMAC0_PHANDLE="$(get_x /ethernet@1e100000/mac@0 phandle)"
+          assert_eq "$(get_x /ethernet@1e100000/mdio-bus/switch@1f/ports/port@6 ethernet)" \
+            "$GMAC0_PHANDLE" "switch CPU port to GMAC0"
+
+          assert_eq "$(get_s /ethernet@1e100000/mdio-bus/switch@1f/ports/port@1 label)" \
+            "lan3" "LAN port 1 label"
+          assert_eq "$(get_s /ethernet@1e100000/mdio-bus/switch@1f/ports/port@2 label)" \
+            "lan2" "LAN port 2 label"
+          assert_eq "$(get_s /ethernet@1e100000/mdio-bus/switch@1f/ports/port@3 label)" \
+            "lan1" "LAN port 3 label"
+
+          FACTORY_PHANDLE="$(get_x "$FACTORY" phandle)"
+          assert_eq "$(get_x /pcie@1e140000/pcie@1,0/wifi@0,0 mediatek,mtd-eeprom)" \
+            "$FACTORY_PHANDLE 0" "MT7915 EEPROM partition reference"
+          assert_eq "$(get_x /keys/reset gpios | awk '{print $2, $3}')" \
+            "12 1" "reset key GPIO"
+          assert_eq "$(get_x /keys/wps gpios | awk '{print $2, $3}')" \
+            "4 1" "WPS key GPIO"
+          assert_eq "$(get_x /leds/led-0 gpios | awk '{print $2, $3}')" \
+            "6 1" "blue LED GPIO"
+          assert_eq "$(get_x /leds/led-1 gpios | awk '{print $2, $3}')" \
+            "8 1" "green LED GPIO"
+          assert_eq "$(get_x /leds/led-2 gpios | awk '{print $2, $3}')" \
+            "7 1" "red LED GPIO"
+
+          NAND_PROPS="$(fdtget -p "$DTB" /nand@1e003000)"
+          for forbidden in mediatek,bmt-v2 mediatek,nmbm mediatek,bbt; do
+            if grep -Fxq "$forbidden" <<<"$NAND_PROPS"; then
+              echo "FAIL: unexpected NAND remapping property $forbidden" >&2
+              exit 1
+            fi
+          done
+          echo "PASS: no unverified NAND remapping properties"
       - name: Upload compiled candidate DTB
         uses: actions/upload-artifact@v4
         with:
