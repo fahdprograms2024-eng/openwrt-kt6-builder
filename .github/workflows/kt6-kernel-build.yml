@@ -1,0 +1,85 @@
+name: KT6 kernel build (no firmware)
+
+on:
+  push:
+    branches:
+      - "work/**"
+    paths:
+      - "openwrt-overlay/**"
+      - ".github/workflows/kt6-kernel-build.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kt6-kernel-build-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-kernel:
+    name: Build MT7621 kernel and KT6 DTB only
+    runs-on: ubuntu-22.04
+    timeout-minutes: 360
+    steps:
+      - name: Checkout KT6 bring-up repository
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential clang flex bison g++ gawk gcc-multilib g++-multilib gettext git libncurses-dev libssl-dev python3-setuptools rsync swig unzip zlib1g-dev file wget device-tree-compiler
+
+      - name: Checkout OpenWrt 24.10.8
+        run: |
+          git clone --depth 1 --branch v24.10.8 https://github.com/openwrt/openwrt.git openwrt
+          cp openwrt-overlay/target/linux/ramips/dts/mt7621_vikoomlink_kt6.dts openwrt/target/linux/ramips/dts/
+
+      - name: Configure MT7621 target
+        working-directory: openwrt
+        run: |
+          cat > .config <<'EOF'
+          CONFIG_TARGET_ramips=y
+          CONFIG_TARGET_ramips_mt7621=y
+          CONFIG_TARGET_ROOTFS_INITRAMFS=y
+          EOF
+          make defconfig
+          grep -E '^CONFIG_TARGET_(ramips|ramips_mt7621)=' .config
+
+      - name: Compile OpenWrt Linux target
+        working-directory: openwrt
+        run: |
+          make -j2 target/linux/compile V=s
+
+      - name: Compile KT6 DTB independently
+        working-directory: openwrt
+        shell: bash
+        run: |
+          set -euo pipefail
+          KDIR="$(find build_dir -type d -path '*/linux-ramips_mt7621/linux-*' -print -quit)"
+          test -n "$KDIR"
+          cpp -nostdinc -I "$KDIR/include" -I target/linux/ramips/dts -undef -D__DTS__ -x assembler-with-cpp target/linux/ramips/dts/mt7621_vikoomlink_kt6.dts > /tmp/mt7621_vikoomlink_kt6.pp.dts
+          dtc -I dts -O dtb -o /tmp/mt7621_vikoomlink_kt6.dtb /tmp/mt7621_vikoomlink_kt6.pp.dts
+          file /tmp/mt7621_vikoomlink_kt6.dtb
+          sha256sum /tmp/mt7621_vikoomlink_kt6.dtb
+
+      - name: Collect kernel build outputs
+        working-directory: openwrt
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p ../kt6-build-output
+          KDIR="$(find build_dir -type d -path '*/linux-ramips_mt7621/linux-*' -print -quit)"
+          test -n "$KDIR"
+          find "$KDIR" -maxdepth 3 -type f \( -name 'vmlinux' -o -name 'vmlinux.bin' -o -name 'Image' -o -name 'zImage' \) -exec cp --parents {} ../kt6-build-output/ \;
+          cp /tmp/mt7621_vikoomlink_kt6.dtb ../kt6-build-output/
+          printf 'OpenWrt baseline: v24.10.8\nTarget: ramips/mt7621\nBoard DTS: vikoomlink,kt6\nFirmware image generation: NOT RUN\nFlash/sysupgrade: NOT RUN\n' > ../kt6-build-output/BUILD-INFO.txt
+          find ../kt6-build-output -type f -maxdepth 8 -print
+
+      - name: Upload kernel and DTB test artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: kt6-kernel-test-no-firmware
+          if-no-files-found: error
+          path: kt6-build-output/
+          retention-days: 14
