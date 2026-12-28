@@ -21,9 +21,32 @@
       "mt7915_wm.bin"
     ],
     "eeprom_bytes_observed_per_phy": 3584,
-    "calibration_source": "UNVERIFIED"
+    "calibration_mapping": {
+      "status": "DTB_REFERENCE_CONFIRMED",
+      "property": "mediatek,mtd-eeprom",
+      "phandle": "0x18",
+      "target_node": "/nand@1e003000/partitions/partition@100000",
+      "target_partition_label": "factory",
+      "offset_bytes": 0,
+      "note": "The live DTB contains this mapping on the wifi@0,0 node. Do not read or publish raw factory/calibration contents."
+    }
+  },
+  "factory": {
+    "label": "factory",
+    "offset": "0x00100000",
+    "size": "0x00080000",
+    "compatible": "nvmem-cells",
+    "read_only_property_present": true,
+    "cells": {
+      "macaddr": {
+        "offset": "0x00008004",
+        "size_bytes": 6
+      }
+    }
   },
   "nand": {
+    "controller_compatible": "mediatek,mt7621-nfc",
+    "controller_status": "okay",
     "mtd_observations": [
       {"name": "u-boot", "offset": "0x00000000", "size": "0x00080000"},
       {"name": "u-boot-env", "offset": "0x00080000", "size": "0x00080000"},
@@ -36,7 +59,23 @@
       "erase_size_bytes": 131072,
       "page_size_bytes": 2048,
       "oob_size_bytes": 64,
-      "subpage_size_bytes": 2048
+      "subpage_size_bytes": 2048,
+      "ecc_strength_bits": 4,
+      "ecc_step_size_bytes": 512,
+      "bitflip_threshold": 3
+    },
+    "ecc_mode": "UNVERIFIED",
+    "bad_block_management": "UNVERIFIED",
+    "partition_hierarchy": {
+      "firmware": {
+        "offset": "0x00180000",
+        "size": "0x07a80000",
+        "children": [
+          {"name": "kernel", "offset_within_firmware": "0x00000000", "size": "0x00400000"},
+          {"name": "ubi", "offset_within_firmware": "0x00400000", "size": "0x07680000"}
+        ]
+      },
+      "note": "kernel and ubi are nested partitions under firmware in the live DTB and are exposed as MTD4/MTD5 by the running system."
     },
     "ubi": {
       "leb_size_bytes": 126976,
@@ -48,9 +87,7 @@
         {"name": "rootfs", "lebs": 35, "bytes": 4444160},
         {"name": "rootfs_data", "lebs": 889, "bytes": 112881664}
       ]
-    },
-    "bad_block_management": "UNVERIFIED",
-    "ecc_mode": "UNVERIFIED"
+    }
   },
   "upgrade": {
     "legacy_handler_observed": "nand_do_upgrade",
