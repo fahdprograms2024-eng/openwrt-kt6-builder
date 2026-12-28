@@ -461,3 +461,21 @@ from extracted payload bytes. No device writes were performed.
   DTB SHA-256
   `baac5d9ca523484fc20609fcfb9073f3e086e2a8e14018ada64e890c51650ff3`.
   GitHub's artifact digest matched the downloaded ZIP hash.
+
+
+## MT7915 source-audit CI correction history (2026-12-28)
+
+- Workflow run `52230544882` failed in the new source-audit step because
+  the initial check looked for `MT7915_EEPROM_SIZE` in `eeprom.h`;
+  the exact v24.10.8 mt76 source defines it in `mt7915/mt7915.h`.
+  The check was corrected to read the actual driver header.
+- Workflow run `52230566714` then failed because the Python raw-regex
+  patterns in the workflow contained doubled backslashes. The patterns
+  were corrected to use normal regex whitespace escapes.
+- The corrected workflow is commit
+  `c4e200dddfe927db7a8fc3132e919f29ffc98536`; run `52230759121`
+  (workflow run #12) is queued. Its result is still pending.
+- These were validation-script defects, not evidence of an MT7915 driver
+  or hardware mismatch. The source facts documented above remain grounded
+  in the exact OpenWrt v24.10.8 package commit; the new automated check
+  must pass before marking that CI gate complete.
