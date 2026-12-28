@@ -32,13 +32,18 @@ jobs:
 
       - name: Check out pinned OpenWrt source
         run: |
-          git clone --depth 1 --branch v24.10.0             https://github.com/openwrt/openwrt.git openwrt
+          git clone --depth 1 --branch v24.10.8             https://github.com/openwrt/openwrt.git openwrt
           cp openwrt-overlay/target/linux/ramips/dts/mt7621_vikoomlink_kt6.dts             openwrt/target/linux/ramips/dts/
 
       - name: Prepare pinned ramips kernel source
         working-directory: openwrt
         run: |
+          cat > .config <<'EOF'
+          CONFIG_TARGET_ramips=y
+          CONFIG_TARGET_ramips_mt7621=y
+          EOF
           make defconfig
+          grep -E '^CONFIG_TARGET_(ramips|ramips_mt7621)=' .config
           make target/linux/prepare -j2 V=s
 
       - name: Preprocess and compile KT6 device tree
