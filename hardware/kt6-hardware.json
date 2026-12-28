@@ -30,7 +30,7 @@
       "target_node": "/nand@1e003000/partitions/partition@100000",
       "target_partition_label": "factory",
       "offset_bytes": 0,
-      "scope": "The live DTB exposes one EEPROM reference on wifi@0,0. OpenWrt 24.10 MT7915 DBDC source review confirms PHY1 shares the same device EEPROM buffer; no independent PHY1 EEPROM reference is required.",
+      "scope": "One EEPROM reference is present on wifi@0,0. OpenWrt 24.10 MT7915 DBDC source review confirms PHY1 shares the same device EEPROM buffer; no independent PHY1 EEPROM reference is required.",
       "note": "Do not read or publish raw factory/calibration contents.",
       "driver_review": {
         "source": "OpenWrt v24.10.0 package/kernel/mt76 pinned source 8e4f72b682e9070108536507c5e2720b18c3816d",
@@ -219,18 +219,36 @@
       "fdt_totalsize_hex": "0x002bb7b0",
       "fdt_totalsize_bytes": 2865072,
       "description": "MIPS OpenWrt FIT (Flattened Image Tree)",
-      "image_nodes_observed": [
+      "nodes_or_properties_observed_by_strings": [
         "images",
-        "kernel-1"
+        "kernel-1",
+        "hash-1",
+        "hash-2",
+        "fdt-1",
+        "configurations",
+        "type",
+        "arch",
+        "compression",
+        "load",
+        "entry",
+        "default"
       ],
       "kernel_description": "MIPS OpenWrt Linux-5.15.137",
-      "evidence": "Read-only hexdump of first 256 bytes and strings output from /dev/mtd4; no full partition dump.",
+      "tools_on_device": {
+        "dumpimage": false,
+        "fdtget": false,
+        "mkimage": false,
+        "fit_check_sign": false
+      },
+      "evidence": "Read-only strings output from /dev/mtd4; FIT metadata names found but property values/configuration contents not decoded.",
       "remaining_unknowns": [
-        "FIT configurations/default configuration",
-        "embedded FDT node and board compatibility",
-        "kernel load/entry values",
-        "hash/signature nodes and verification policy",
-        "bootloader FIT acceptance and exact boot command behavior"
+        "default configuration value",
+        "kernel and FDT image data offsets/sizes",
+        "embedded FDT board compatibility",
+        "kernel load and entry values",
+        "hash algorithms and digest verification",
+        "whether any signature node or required signature policy exists",
+        "vendor bootloader FIT acceptance and boot command behavior"
       ]
     },
     "boot_source": "UNVERIFIED",
@@ -265,7 +283,7 @@
       }
     },
     "shared_cell_phandle_resolution": "CONFIRMED: phandle 0x12 resolves to /nand@1e003000/partitions/partition@100000/macaddr@8004",
-    "interpretation": "Both mac@0 and mac@1 are enabled by Device Tree semantics: mac@0 has no status property (default okay), and mac@1 explicitly has status=okay. Both reference the same factory/macaddr@8004 NVMEM cell. This is a confirmed duplicate-MAC risk if both nodes are instantiated; the KT6 DTS must not blindly copy the shared nvmem-cells property to both. The correct per-port address mapping remains unresolved."
+    "interpretation": "Both mac@0 and mac@1 are enabled by Device Tree semantics: mac@0 has no status property (default okay), and mac@1 explicitly has status=okay. Both reference the same factory/macaddr@8004 NVMEM cell. Duplicate MAC assignment is a confirmed risk if both GMAC nodes are instantiated. The new DTS must not blindly copy the shared nvmem-cells mapping to both; correct per-port mapping remains unresolved."
   },
   "wifi": {
     "observed_nodes": [
