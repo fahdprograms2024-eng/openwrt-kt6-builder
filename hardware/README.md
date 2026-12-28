@@ -78,14 +78,13 @@ The factory partition is marked compatible with `nvmem-cells` and has a
 read-only property. Its `macaddr@8004` cell has offset `0x8004` and
 length 6 bytes. No raw factory or calibration bytes were read or committed.
 
-The live DTB's Ethernet nodes `mac@0` and `mac@1` both reference NVMEM
-phandle `0x12`, which resolves to the same `factory/macaddr@8004` cell
-(offset `0x8004`, length 6). A subsequent read-only status check showed
-`mac@0` has no `status` property (therefore defaults to `okay`) and `mac@1`
-explicitly has `status = "okay"`. Both nodes are enabled and share one MAC
-cell, so duplicate MAC assignment is a concrete risk. Do not copy this shared
-NVMEM mapping blindly into the new DTS; the correct per-port address mapping
-must be resolved first.
+The live DTB's Ethernet nodes `mac@0` and `mac@1` both reference the same
+`factory/macaddr@8004` cell (offset `0x8004`, length 6). The live vendor DTB
+also sets `mac-address-increment = <0xfffffffd>` (-3) on `mac@1`; `mac@0`
+uses the base cell. The candidate OpenWrt 24.10 DTS expresses this with the
+`mac-base` fixed-layout NVMEM cell at index 0 for GMAC0 and index -3 for GMAC1.
+The actual MAC octets were not read. The resulting addresses still require
+validation against the compiled kernel/device-tree implementation.
 
 ## Important unresolved items
 
@@ -142,3 +141,24 @@ The visible strings include `images`, `kernel-1`, `hash-1`, `hash-2`, `fdt-1`,
 The FIT header totalsize is `0x002bb7b0`. The router has no `dumpimage`,
 `fdtget`, `mkimage`, or `fit_check_sign` executable. These strings do not
 reveal actual property values, hash algorithms, or a signature policy.
+
+
+## Candidate OpenWrt DTS
+
+The initial candidate port is stored at
+`openwrt-overlay/target/linux/ramips/dts/mt7621_vikoomlink_kt6.dts`.
+It is derived from the decoded live DTB and the pinned OpenWrt v24.10.0
+`mt7621.dtsi`, not copied from another router profile.
+
+The candidate preserves the observed NAND partitions and geometry, switch
+port map, GMAC0 fixed-link to switch CPU port 6, external WAN PHY at MDIO
+address 4, PCIe1 MT7915 EEPROM reference, keys, and active-low LEDs. It
+deliberately does not add NMBM/BMT settings because the live evidence does
+not establish such a scheme. It also does not define a firmware image recipe
+or sysupgrade handler.
+
+The GitHub Actions workflow
+`.github/workflows/kt6-dts-validation.yml` preprocesses and compiles this
+candidate against the pinned OpenWrt source. A passing compile validates DTS
+syntax and references only; it does not validate bootloader acceptance,
+calibration correctness, NAND remapping, or upgrade safety.
