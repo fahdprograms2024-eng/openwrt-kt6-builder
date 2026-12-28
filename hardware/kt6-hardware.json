@@ -32,14 +32,25 @@
       {"name": "kernel", "offset": "0x00180000", "size": "0x00400000"},
       {"name": "ubi", "offset": "0x00580000", "size": "0x07680000"}
     ],
+    "geometry_observed": {
+      "erase_size_bytes": 131072,
+      "page_size_bytes": 2048,
+      "oob_size_bytes": 64,
+      "subpage_size_bytes": 2048
+    },
     "ubi": {
       "leb_size_bytes": 126976,
       "total_lebs_observed": 948,
-      "volumes_observed": ["rootfs", "rootfs_data"]
+      "available_lebs_observed": 0,
+      "bad_physical_eraseblocks_observed": 0,
+      "reserved_physical_eraseblocks_observed": 20,
+      "volumes_observed": [
+        {"name": "rootfs", "lebs": 35, "bytes": 4444160},
+        {"name": "rootfs_data", "lebs": 889, "bytes": 112881664}
+      ]
     },
-    "erase_size_bytes_observed": 131072,
     "bad_block_management": "UNVERIFIED",
-    "page_and_oob_geometry": "UNVERIFIED"
+    "ecc_mode": "UNVERIFIED"
   },
   "upgrade": {
     "legacy_handler_observed": "nand_do_upgrade",
