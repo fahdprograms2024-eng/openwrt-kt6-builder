@@ -35,6 +35,62 @@ jobs:
           git clone --depth 1 --branch v24.10.8             https://github.com/openwrt/openwrt.git openwrt
           cp openwrt-overlay/target/linux/ramips/dts/mt7621_vikoomlink_kt6.dts             openwrt/target/linux/ramips/dts/
 
+      - name: Verify MT7915 EEPROM and pre-cal path in exact pinned mt76 source
+        working-directory: openwrt
+        shell: bash
+        run: |
+          set -euo pipefail
+          MT76_PIN="$(sed -n 's/^PKG_SOURCE_VERSION:=//p' package/kernel/mt76/Makefile | head -n1)"
+          test -n "$MT76_PIN"
+          git init ../mt76
+          git -C ../mt76 remote add origin https://github.com/openwrt/mt76.git
+          git -C ../mt76 fetch --depth=1 origin "$MT76_PIN"
+          git -C ../mt76 checkout --detach FETCH_HEAD
+          test "$(git -C ../mt76 rev-parse HEAD)" = "$MT76_PIN"
+          python3 - "$MT76_PIN" ../mt76 <<'PY'
+          import pathlib, re, sys
+          pin, root = sys.argv[1], pathlib.Path(sys.argv[2])
+          eeprom = (root / "mt7915/eeprom.c").read_text()
+          header = (root / "mt7915/eeprom.h").read_text()
+          mtd = (root / "eeprom.c").read_text()
+
+          checks = {
+              "MT7915 EEPROM size": (header, r"#define\\s+MT7915_EEPROM_SIZE\\s+3584"),
+              "pre-cal flag offset": (header, r"MT_EE_DO_PRE_CAL\\s*=\\s*0x062"),
+              "pre-cal data offset": (header, r"MT_EE_PRECAL\\s*=\\s*0xe10"),
+              "group calibration size": (header, r"MT_EE_CAL_GROUP_SIZE_7915\\s+\\(49\\s*\\*\\s*MT_EE_CAL_UNIT\\s*\\+\\s*16\\)"),
+              "DPD calibration size": (header, r"MT_EE_CAL_DPD_SIZE_V1\\s+\\(54\\s*\\*\\s*MT_EE_CAL_UNIT\\)"),
+          }
+          for label, (source, pattern) in checks.items():
+              if not re.search(pattern, source):
+                  raise SystemExit(f"FAIL: {label} in mt76 {pin}")
+              print(f"PASS: {label}")
+
+          for label, source, needle in [
+              ("pre-cal is conditional on flash mode and EEPROM flag", eeprom,
+               "if (!dev->flash_mode || !val)"),
+              ("pre-cal reads MTD first", eeprom,
+               "mt76_get_of_data_from_mtd(mdev, dev->cal, offs, size)"),
+              ("pre-cal has NVMEM fallback", eeprom,
+               'mt76_get_of_data_from_nvmem(mdev, dev->cal, "precal", size)'),
+              ("MTD offset is relative to the referenced partition", mtd,
+               "offset += be32_to_cpup(list)"),
+              ("MTD read uses the resolved offset", mtd,
+               "mtd_read(mtd, offset, len, &retlen, eep)"),
+          ]:
+              if needle not in source:
+                  raise SystemExit(f"FAIL: {label} in mt76 {pin}")
+              print(f"PASS: {label}")
+
+          cal_size = (49 * 1024 + 16) + (54 * 1024)
+          cal_offset = 0xe10
+          cal_end = cal_offset + cal_size
+          factory_size = 0x80000
+          if cal_end > factory_size:
+              raise SystemExit("FAIL: MT7915 pre-cal range exceeds factory partition")
+          print(f"PASS: conditional pre-cal window 0x{cal_offset:x}..0x{cal_end:x} fits 0x{factory_size:x}-byte factory partition")
+          PY
+
       - name: Prepare pinned ramips kernel source
         working-directory: openwrt
         run: |
