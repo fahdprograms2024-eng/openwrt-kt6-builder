@@ -28,7 +28,8 @@
       "target_node": "/nand@1e003000/partitions/partition@100000",
       "target_partition_label": "factory",
       "offset_bytes": 0,
-      "note": "The live DTB contains this mapping on the wifi@0,0 node. Do not read or publish raw factory/calibration contents."
+      "scope": "Observed on wifi@0,0 only; mapping for the second PHY remains to be established.",
+      "note": "Do not read or publish raw factory/calibration contents."
     }
   },
   "factory": {
@@ -68,14 +69,29 @@
     "bad_block_management": "UNVERIFIED",
     "partition_hierarchy": {
       "firmware": {
+        "node": "/nand@1e003000/partitions/partition@180000",
+        "label": "firmware",
         "offset": "0x00180000",
         "size": "0x07a80000",
+        "compatible": "fixed-partitions",
         "children": [
-          {"name": "kernel", "offset_within_firmware": "0x00000000", "size": "0x00400000"},
-          {"name": "ubi", "offset_within_firmware": "0x00400000", "size": "0x07680000"}
-        ]
-      },
-      "note": "kernel and ubi are nested partitions under firmware in the live DTB and are exposed as MTD4/MTD5 by the running system."
+          {
+            "name": "kernel",
+            "node": "partition@0",
+            "offset_within_firmware": "0x00000000",
+            "absolute_offset": "0x00180000",
+            "size": "0x00400000"
+          },
+          {
+            "name": "ubi",
+            "node": "partition@400000",
+            "offset_within_firmware": "0x00400000",
+            "absolute_offset": "0x00580000",
+            "size": "0x07680000"
+          }
+        ],
+        "note": "The live DTB explicitly describes kernel and ubi as nested fixed partitions under firmware; the running system exposes them as MTD4 and MTD5."
+      }
     },
     "ubi": {
       "leb_size_bytes": 126976,
