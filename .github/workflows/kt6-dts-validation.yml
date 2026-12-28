@@ -52,10 +52,11 @@ jobs:
           pin, root = sys.argv[1], pathlib.Path(sys.argv[2])
           eeprom = (root / "mt7915/eeprom.c").read_text()
           header = (root / "mt7915/eeprom.h").read_text()
+          driver_header = (root / "mt7915/mt7915.h").read_text()
           mtd = (root / "eeprom.c").read_text()
 
           checks = {
-              "MT7915 EEPROM size": (header, r"#define\\s+MT7915_EEPROM_SIZE\\s+3584"),
+              "MT7915 EEPROM size": (driver_header, r"#define\\s+MT7915_EEPROM_SIZE\\s+3584"),
               "pre-cal flag offset": (header, r"MT_EE_DO_PRE_CAL\\s*=\\s*0x062"),
               "pre-cal data offset": (header, r"MT_EE_PRECAL\\s*=\\s*0xe10"),
               "group calibration size": (header, r"MT_EE_CAL_GROUP_SIZE_7915\\s+\\(49\\s*\\*\\s*MT_EE_CAL_UNIT\\s*\\+\\s*16\\)"),
