@@ -20,8 +20,8 @@ must not be treated as a ready-to-ship upstream DTS without review.
 - Wi-Fi: two MT7915-family PHYs, one 2.4 GHz and one 5 GHz.
 - Firmware files present: `mt7915_rom_patch.bin`, `mt7915_wa.bin`,
   `mt7915_wm.bin`.
-- Reported EEPROM size: 3,584 bytes per PHY; the actual source and offsets
-  are not yet established.
+- Reported EEPROM size: 3,584 bytes per PHY; the exact interpretation of
+  this observation is still to be checked against the MT7915 driver.
 
 ### MTD map
 
@@ -34,29 +34,57 @@ must not be treated as a ready-to-ship upstream DTS without review.
 | kernel (nested) | 0x00180000 | 0x00400000 |
 | ubi (nested) | 0x00580000 | 0x07680000 |
 
-The MTD sysfs geometry reports 131,072-byte erase blocks, 2,048-byte pages,
-2,048-byte subpages, and 64-byte OOB. UBI reports 126,976-byte LEBs, 948
-total LEBs, 20 reserved physical eraseblocks, and zero bad physical
-eraseblocks at the time of capture. Its current volumes are `rootfs`
-(35 LEBs) and `rootfs_data` (889 LEBs).
+The live DTB describes `kernel` and `ubi` as nested partitions under
+`firmware`. The running system exposes them as MTD4 and MTD5. The nested
+partition offsets are respectively 0 and 0x00400000 relative to firmware.
 
-The kernel and UBI entries are nested partitions under `firmware`, not
-independent top-level flash regions. These observations do not identify the
-NAND ECC mode or the bootloader's bad-block remapping scheme.
+### NAND geometry and ECC observations
+
+MTD sysfs reports:
+
+- Erase block: 131,072 bytes.
+- Page: 2,048 bytes.
+- Subpage: 2,048 bytes.
+- OOB: 64 bytes.
+- ECC strength: 4 bits.
+- ECC step size: 512 bytes.
+- Bitflip threshold: 3.
+
+The controller node is `mediatek,mt7621-nfc` and its status is `okay`.
+The live DTB does not expose the queried ECC-mode properties. The sysfs
+strength/step values are runtime observations; the precise ECC mode and
+bad-block remapping implementation remain unverified. Do not infer NMBM or
+BMT from geometry alone.
+
+### Factory, MT7915 calibration, and MAC mapping
+
+The live DTB maps `mediatek,mtd-eeprom = <0x18 0>` on
+`/pcie@1e140000/pcie@1,0/wifi@0,0`. Phandle 0x18 resolves to
+`/nand@1e003000/partitions/partition@100000`, whose label is
+`factory`, offset is `0x00100000`, and size is `0x00080000`.
+Therefore the DTB-referenced MT7915 EEPROM source is the start of the
+factory partition (offset zero within that partition).
+
+The factory partition is marked compatible with `nvmem-cells` and has a
+read-only property. Its `macaddr@8004` cell has offset `0x8004` and
+length 6 bytes. No raw factory or calibration bytes were read or committed.
 
 ## Important unresolved items
 
-1. NAND controller ECC mode and whether the bootloader/kernel use NMBM, BMT,
-   or another bad-block scheme.
-2. Whether the bootloader expects a raw kernel, FIT, uImage, or proprietary
+1. NAND ECC mode and whether the bootloader/kernel use NMBM, BMT, or another
+   bad-block scheme.
+2. Exact nested partition child `reg` properties and their complete binding
+   semantics in the vendor DTB.
+3. Whether the bootloader expects a raw kernel, FIT, uImage, or proprietary
    wrapper; which region/slot it boots; and its load/entry expectations.
-3. Exact factory partition byte layout and safe NVMEM cells. Raw factory and
-   calibration contents must not be committed to this repository.
-4. MT7915 EEPROM and precalibration source/offsets for each PCIe function.
-5. Whether the old `nand_do_upgrade` path is compatible with a 24.10 image.
-6. Whether the live DTB is passed unchanged by the bootloader or modified at
+4. Whether the live DTB is passed unchanged by the bootloader or modified at
    runtime by vendor code.
+5. MT7915 EEPROM and precalibration handling for both PHYs in OpenWrt 24.10;
+   the single observed DTB property must be reconciled with the dual-PHY
+   hardware and the target kernel driver.
+6. Whether the old `nand_do_upgrade` path is compatible with a 24.10 image.
+7. Exact Ethernet switch/PHY topology and GPIO/LED/key wiring.
 
-The captured boot-log grep sections in the latest diagnostic bundle did not
-return NAND/UBI or MT7915 initialization lines, so those log details remain
+The captured boot-log grep sections in the diagnostic bundle did not return
+NAND/UBI or MT7915 initialization lines, so those log details remain
 unverified. No firmware installation is authorized by the initial workflow.
