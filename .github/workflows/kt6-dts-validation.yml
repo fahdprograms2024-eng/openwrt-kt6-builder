@@ -7,10 +7,6 @@ on:
     paths:
       - "openwrt-overlay/**"
       - ".github/workflows/kt6-dts-validation.yml"
-  pull_request:
-    paths:
-      - "openwrt-overlay/**"
-      - ".github/workflows/kt6-dts-validation.yml"
   workflow_dispatch:
 
 permissions:
@@ -18,7 +14,7 @@ permissions:
 
 concurrency:
   group: kt6-dts-validation-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   compile-kt6-dts:
