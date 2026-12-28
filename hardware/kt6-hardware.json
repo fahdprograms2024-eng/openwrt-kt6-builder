@@ -171,5 +171,42 @@
     "boot_source": "UNVERIFIED",
     "slot_selection": "UNVERIFIED",
     "load_entry_expectations": "UNVERIFIED"
+  },
+  "mac": {
+    "factory_cell": {
+      "phandle": "0x18",
+      "label": "factory",
+      "offset": "0x0000",
+      "size": "0x80000",
+      "mac_cell_offset": "0x8004",
+      "mac_cell_size": 6
+    },
+    "ethernet_mac_nodes": {
+      "mac@0": {
+        "nvmem_cells_phandle": "0x12",
+        "nvmem_cell_names": [
+          "mac-address"
+        ]
+      },
+      "mac@1": {
+        "nvmem_cells_phandle": "0x12",
+        "nvmem_cell_names": [
+          "mac-address"
+        ]
+      }
+    },
+    "shared_cell_phandle_resolution": "PENDING",
+    "interpretation": "Both Ethernet MAC nodes reference the same NVMEM cell provider; do not infer whether the addresses are identical, incremented, or transformed until the provider node and driver behavior are inspected."
+  },
+  "wifi": {
+    "observed_nodes": [
+      {
+        "path": "/pcie@1e140000/pcie@1,0/wifi@0,0",
+        "compatible": "mediatek,mt76",
+        "mediatek_mtd_eeprom_phandle": "0x18",
+        "eeprom_offset": "0x00000000"
+      }
+    ],
+    "second_radio_reference": "NOT PRESENT in live DTB scan; phy1 EEPROM acquisition mechanism remains to be verified"
   }
 }
