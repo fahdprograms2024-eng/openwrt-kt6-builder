@@ -195,8 +195,8 @@
         ]
       }
     },
-    "shared_cell_phandle_resolution": "PENDING",
-    "interpretation": "Both Ethernet MAC nodes reference the same NVMEM cell provider; do not infer whether the addresses are identical, incremented, or transformed until the provider node and driver behavior are inspected."
+    "shared_cell_phandle_resolution": "CONFIRMED: phandle 0x12 resolves to /nand@1e003000/partitions/partition@100000/macaddr@8004",
+    "interpretation": "Both Ethernet MAC nodes reference the same NVMEM cell at factory offset 0x8004 (length 6). This confirms a shared source cell only; it does not establish the final per-interface MAC assignment or whether the driver transforms/derives addresses."
   },
   "wifi": {
     "observed_nodes": [
