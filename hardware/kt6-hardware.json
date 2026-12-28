@@ -23,7 +23,6 @@
       "mt7915_wa.bin",
       "mt7915_wm.bin"
     ],
-    "eeprom_bytes_observed_per_phy": 3584,
     "calibration_mapping": {
       "status": "DTB_REFERENCE_CONFIRMED",
       "property": "mediatek,mtd-eeprom",
@@ -42,7 +41,9 @@
         "precal": "When EEPROM flags request flash pre-calibration, mt7915_eeprom_load_precal reads from the same mediatek,mtd-eeprom MTD reference at MT_EE_PRECAL offset; if unavailable it tries NVMEM cell named precal.",
         "interpretation": "The single live-DTB mediatek,mtd-eeprom reference on wifi@0,0 is consistent with the OpenWrt 24.10 MT7915 DBDC driver architecture. The two phy debugfs entries do not imply two independent EEPROM sources."
       }
-    }
+    },
+    "eeprom_bytes_observed_in_debugfs": 3584,
+    "debugfs_eeprom_note": "A 3,584-byte EEPROM view was observed under each PHY debugfs directory. OpenWrt MT7915 DBDC source uses one shared EEPROM buffer per device; these observations must not be interpreted as two independent EEPROM sources."
   },
   "factory": {
     "label": "factory",
