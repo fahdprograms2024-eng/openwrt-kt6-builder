@@ -14,7 +14,10 @@
   },
   "wireless": {
     "chipset": "MediaTek MT7915 family",
-    "radios": ["2.4GHz", "5GHz"],
+    "radios": [
+      "2.4GHz",
+      "5GHz"
+    ],
     "firmware_files_observed": [
       "mt7915_rom_patch.bin",
       "mt7915_wa.bin",
@@ -49,12 +52,36 @@
     "controller_compatible": "mediatek,mt7621-nfc",
     "controller_status": "okay",
     "mtd_observations": [
-      {"name": "u-boot", "offset": "0x00000000", "size": "0x00080000"},
-      {"name": "u-boot-env", "offset": "0x00080000", "size": "0x00080000"},
-      {"name": "factory", "offset": "0x00100000", "size": "0x00080000"},
-      {"name": "firmware", "offset": "0x00180000", "size": "0x07a80000"},
-      {"name": "kernel", "offset": "0x00180000", "size": "0x00400000"},
-      {"name": "ubi", "offset": "0x00580000", "size": "0x07680000"}
+      {
+        "name": "u-boot",
+        "offset": "0x00000000",
+        "size": "0x00080000"
+      },
+      {
+        "name": "u-boot-env",
+        "offset": "0x00080000",
+        "size": "0x00080000"
+      },
+      {
+        "name": "factory",
+        "offset": "0x00100000",
+        "size": "0x00080000"
+      },
+      {
+        "name": "firmware",
+        "offset": "0x00180000",
+        "size": "0x07a80000"
+      },
+      {
+        "name": "kernel",
+        "offset": "0x00180000",
+        "size": "0x00400000"
+      },
+      {
+        "name": "ubi",
+        "offset": "0x00580000",
+        "size": "0x07680000"
+      }
     ],
     "geometry_observed": {
       "erase_size_bytes": 131072,
@@ -100,9 +127,23 @@
       "bad_physical_eraseblocks_observed": 0,
       "reserved_physical_eraseblocks_observed": 20,
       "volumes_observed": [
-        {"name": "rootfs", "lebs": 35, "bytes": 4444160},
-        {"name": "rootfs_data", "lebs": 889, "bytes": 112881664}
+        {
+          "name": "rootfs",
+          "lebs": 35,
+          "bytes": 4444160
+        },
+        {
+          "name": "rootfs_data",
+          "lebs": 889,
+          "bytes": 112881664
+        }
       ]
+    },
+    "bad_block_management_observations": {
+      "live_dtb_nand_node": "/nand@1e003000",
+      "mediatek_nmbm_property_observed": false,
+      "mediatek_bmt_property_observed": false,
+      "conclusion": "UNVERIFIED; absence of these properties in the live DTB does not rule out bootloader/vendor remapping."
     }
   },
   "upgrade": {
@@ -115,5 +156,20 @@
     "openwrt_ref": "v24.10.0",
     "firmware_build_enabled": false,
     "device_flash_enabled": false
+  },
+  "boot": {
+    "environment": {
+      "bootcmd": "mtkautoboot",
+      "bootdelay": 0,
+      "fw_env_config": "/dev/mtd1 0x0 0x20000 0x20000"
+    },
+    "kernel_partition_header": {
+      "first_4_bytes": "d00dfeed",
+      "observation": "FDT magic at offset zero of /dev/mtd4; first 64 bytes only inspected.",
+      "format": "UNVERIFIED; do not classify as FIT/uImage or infer boot acceptance from magic alone."
+    },
+    "boot_source": "UNVERIFIED",
+    "slot_selection": "UNVERIFIED",
+    "load_entry_expectations": "UNVERIFIED"
   }
 }
