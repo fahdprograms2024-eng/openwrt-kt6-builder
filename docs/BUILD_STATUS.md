@@ -511,3 +511,30 @@ from extracted payload bytes. No device writes were performed.
   acceptance, NAND remapping behavior, or safe update-container semantics.
 - No kernel, initramfs, firmware image, or sysupgrade package was built.
   No device-side operation or flash write was performed.
+
+
+## External MediaTek MT7621 bootloader references — not KT6 evidence (2026-12-28)
+
+- A public OpenWrt issue for the unrelated ELECOM WRC-X1800GS (also MT7621)
+  records a MediaTek SDK-style U-Boot environment with
+  `bootcmd=mtkautoboot`, a startup menu invoking `mtkboardboot`, and
+  boot diagnostics checking an FW1 combo magic/checksum before loading a FIT.
+  This is a useful lead for identifying the family of vendor boot flow, but
+  it is not proof that KT6 uses the same U-Boot build, slot metadata, image
+  validation, or update format:
+  https://github.com/openwrt/openwrt/issues/22270
+- OpenWrt's unrelated TP-Link EX220-v1 NAND DTS documents a vendor U-Boot
+  using NMBM and a firmware1 region containing a FIT kernel followed by UBI.
+  That board has explicit NMBM/remap declarations and a different flash
+  layout. It must not be used to infer NMBM, remap ranges, or slot semantics
+  for KT6:
+  https://git.openwrt.org/openwrt/openwrt/tree/target/linux/ramips/dts/mt7621_tplink_ex220-v1-nand.dts
+- The KT6 evidence remains limited to its own captured facts:
+  `bootcmd=mtkautoboot`, `bootdelay=0`, the live FIT stored in the
+  nested `kernel` partition, and the Linux-only `bootargs-override`
+  behavior. No U-Boot console session, environment mutation, bootloader
+  binary analysis, or flash write has been performed.
+- Therefore the bootloader acceptance/signature policy, any FW1/FW2 or
+  combo metadata, NAND remapping, and exact update container remain blocked.
+  Do not try another board's `mtkupgrade`, `mtkboardboot`, NMBM, or
+  sysupgrade recipe on KT6 without KT6-specific evidence.
